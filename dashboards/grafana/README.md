@@ -18,7 +18,11 @@ Cada página se versiona como un JSON exportado de Grafana en esta carpeta.
 su forma sin conectarse: que cada página haga una sola consulta, que sus columnas existan en la
 vista que consulta, que filtre por `anio` y que no pida columnas de persona. Lo que falta es correr
 cada consulta en Athena y anotar su «Data scanned», que hoy el perfil de gobierno no puede hacer
-por falta de `s3:PutObject` sobre `athena-results/`.
+porque el perfil de gobierno todavía no puede consultar en Athena. **No es por falta de
+`s3:PutObject` sobre `athena-results/`**, como se anotó al principio: ese permiso ya estaba. Falta
+que el titular aplique `infra/iam/costagas-gobierno.json`, que corrige una condición de prefijo
+que dejaba denegados `s3:ListBucket` y `s3:GetBucketLocation`
+([diagnóstico](../../docs/evidencias/permisos_athena_gobierno.md)).
 
 Las consultas de cada página están también en `sql/athena/tablero/`, para correrlas y medirlas en Athena.
 
