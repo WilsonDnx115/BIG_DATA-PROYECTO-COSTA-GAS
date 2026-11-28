@@ -204,6 +204,40 @@ def test_deduplicar_facturas_conserva_una_fila_determinista_por_llave(spark):
     assert a == b == [("f1", 1), ("f2", 2)]
 
 
+def test_modelos_complementarios_solo_extraen_muestras_acotadas():
+    from types import SimpleNamespace
+
+    class DF:
+        columns = ["id", "valor"]
+
+        def select(self, *columnas):
+            assert columnas == ("id", "valor")
+            return self
+
+        def take(self, limite):
+            assert limite == 3
+            return [SimpleNamespace(asDict=lambda recursive=True: {"id": "interno", "valor": 1})]
+
+    muestra = gold_job._muestra_pandas_acotada(DF(), ["id", "valor"], "prueba", limite=2)
+    assert muestra.to_dict("records") == [{"id": "interno", "valor": 1}]
+
+
+def test_modelos_complementarios_fallan_si_la_muestra_supera_el_limite():
+    from types import SimpleNamespace
+
+    class DF:
+        columns = ["id"]
+
+        def select(self, *columnas):
+            return self
+
+        def take(self, limite):
+            return [SimpleNamespace(asDict=lambda recursive=True: {"id": i}) for i in range(limite)]
+
+    with pytest.raises(ValueError, match="límite seguro"):
+        gold_job._muestra_pandas_acotada(DF(), ["id"], "prueba", limite=2)
+
+
 def test_s12_puntua_facturas_deduplicadas(monkeypatch):
     from pyspark.ml import PipelineModel
     from src.models import mllib, registro
