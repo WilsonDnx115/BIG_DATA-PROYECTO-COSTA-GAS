@@ -159,6 +159,7 @@ def ventas_unidad_mes(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     o["balones_galones"] = _num(df["balones_galones"])
     kg_total = float(o["kg"].sum())
     antiguas = df["proyecto"].map(L.es_placa_formato_antiguo)
+    recuperadas = df["proyecto"].map(L.es_placa_recuperada_formato_antiguo)
     compactos = (df["proyecto"].map(a_texto).fillna("")
                  .map(lambda v: re.sub(r"[^A-Z0-9]", "", str(v).upper())))
     sin_digitos = compactos.map(lambda v: bool(v) and not any(c.isdigit() for c in v))
@@ -166,7 +167,8 @@ def ventas_unidad_mes(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         "mes_reconocido": _tasa(o["mes"].notna()),
         "filas_con_placa": _tasa(o["placa_norm"].notna()),
         "kg_con_placa_valida": round(float(o.loc[o["placa_norm"].notna(), "kg"].sum()) / kg_total, 4) if kg_total else 0.0,
-        "placas_formato_antiguo_recuperadas": int((antiguas & o["placa_norm"].notna()).sum()),
+        "placas_formato_antiguo_detectadas": int((antiguas & o["placa_norm"].notna()).sum()),
+        "placas_formato_antiguo_recuperadas": int((recuperadas & o["placa_norm"].notna()).sum()),
         "filas_proyecto_sin_digitos": int(sin_digitos.sum()),
         "kg_proyecto_sin_digitos": round(float(o.loc[sin_digitos, "kg"].sum()), 2),
     }

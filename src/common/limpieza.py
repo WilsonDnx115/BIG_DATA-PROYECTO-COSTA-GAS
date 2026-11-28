@@ -218,6 +218,19 @@ def es_placa_formato_antiguo(valor) -> bool:
     return placa is not None and bool(_RE_PLACA_ANTIGUA.fullmatch(placa))
 
 
+def es_placa_recuperada_formato_antiguo(valor) -> bool:
+    """True solo si V6 no reconoce el valor y la regla antigua sí lo normaliza."""
+    if _vacio(valor):
+        return False
+    s = str(valor).upper().strip()
+    limpio = _RE_FECHA_SUELTA.sub("", re.sub(r"\(.*?\)", "", s))
+    compacto = _SUFIJOS_UNIDAD.sub("", re.sub(r"\s+", "", limpio))
+    if _RE_PLACA_V6.fullmatch(compacto):
+        return False
+    antigua = re.sub(r"[^A-Z0-9]", "", compacto)
+    return bool(_RE_PLACA_ANTIGUA.fullmatch(antigua) and parsear_placa(valor)[0])
+
+
 def mes_a_numero(valor) -> int | None:
     """'Setiembre', 'SET', 9 o '09' → 9."""
     if _vacio(valor):
