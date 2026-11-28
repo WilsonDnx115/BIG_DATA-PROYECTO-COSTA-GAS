@@ -160,3 +160,112 @@ def fuentes_iceberg(spark_iceberg):
         "ventas": spark_iceberg.createDataFrame(VENTAS, ESQUEMA_VENTAS),
         "maestro": spark_iceberg.createDataFrame(MAESTRO, ESQUEMA_MAESTRO),
     }
+
+
+# --- Los dos defectos de la corrida del 28/11 ---------------------------------
+# Evidencia: docs/evidencias/corrida_gold_2026-11-28.md
+#   1. 45 filas de `fact_unidad_mes` (10 unidades) sin pareja en `dim_unidad`.
+#   2. 28 placas de 211 sin rol, que no son evaluables en el modelo base.
+
+ESQUEMA_GASTOS = ("placa_norm string, anio int, mes int, monto_soles double, "
+                  "es_combustible boolean")
+ESQUEMA_VENTAS_UNIDAD_MES = "placa_norm string, anio int, mes int, articulo string, kg double"
+
+# G7H777 solo aparece en gastos: es el caso que dejo las filas huerfanas.
+GASTOS = [
+    ("G7H777", 2020, 5, 400.0, True),
+    ("R2B222", 2020, 5, 150.0, True),
+]
+VENTAS_UNIDAD_MES = [("R2B222", 2020, 5, "GLP ENVASE DE 10 KLG", 8000.0)]
+
+
+@pytest.fixture()
+def fuentes_completas(spark, fuentes):
+    """Las mismas fuentes que le pasa `paso_dimensiones` al job."""
+    return {**fuentes,
+            "gastos": spark.createDataFrame(GASTOS, ESQUEMA_GASTOS),
+            "ventas_unidad_mes": spark.createDataFrame(VENTAS_UNIDAD_MES,
+                                                       ESQUEMA_VENTAS_UNIDAD_MES)}
+
+
+def test_el_esquema_del_productor_es_el_del_ddl():
+    """Si se agrega una columna aqui y no en el DDL, el MERGE falla en la corrida."""
+    from tests.test_ddl_gold import columnas as columnas_ddl
+    from tests.test_ddl_gold import ddl
+
+    assert columnas_ddl(ddl("dim_unidad")) == list(dim.COLUMNAS_UNIDAD)
+
+
+def test_toda_fuente_de_un_hecho_declara_que_rol_implica():
+    """`gastos` aporta la placa sin rol: un gasto de combustible no dice el rol."""
+    assert set(dim.ROL_POR_FUENTE) == {"compras", "ventas", "ventas_unidad_mes", "gastos"}
+    assert dim.ROL_POR_FUENTE["gastos"] is None
+    assert dim.ROL_POR_FUENTE["compras"] == "transporte"
+
+
+def test_la_placa_que_solo_aparece_en_gastos_entra_a_la_dimension(spark, fuentes_completas):
+    """Defecto 1: era la causa de las 45 filas huerfanas de fact_unidad_mes."""
+    d = {f.placa_norm: f for f in dim.dim_unidad(
+        fuentes_completas["unidades"], fuentes_completas["compras"], fuentes_completas["ventas"],
+        gastos=fuentes_completas["gastos"],
+        ventas_unidad_mes=fuentes_completas["ventas_unidad_mes"]).take(20)}
+
+    assert "G7H777" in d
+    assert d["G7H777"].presente_en_maestro is False
+    assert d["G7H777"].rol is None              # un gasto no dice si reparte o transporta
+    assert d["G7H777"].rol_origen is None
+
+
+def test_fact_unidad_mes_no_deja_huerfanos_cuando_la_dimension_ve_las_mismas_fuentes(
+        spark, fuentes_completas):
+    """La prueba de AR05, pero construyendo las dos tablas desde el mismo Silver.
+
+    Es el defecto 1 en su forma medible: `left_anti` del hecho contra la
+    dimension tiene que dar cero filas. Con las fuentes que el job pasaba antes
+    (solo maestro, compras y ventas) esta prueba falla.
+    """
+    from src.glue import unidad_mes
+
+    hecho = unidad_mes.construir(fuentes_completas["ventas_unidad_mes"],
+                                 fuentes_completas["gastos"],
+                                 fuentes_completas["unidades"])
+    dimension = dim.dim_unidad(
+        fuentes_completas["unidades"], fuentes_completas["compras"], fuentes_completas["ventas"],
+        gastos=fuentes_completas["gastos"],
+        ventas_unidad_mes=fuentes_completas["ventas_unidad_mes"])
+
+    placas = dimension.select(dimension.placa_norm.alias("unidad_id")).dropDuplicates()
+    huerfanos = hecho.filter("unidad_id is not null").join(placas, "unidad_id", "left_anti")
+
+    assert huerfanos.count() == 0, huerfanos.take(5)
+
+
+def test_el_rol_se_deduce_del_movimiento_cuando_el_maestro_no_lo_dice(spark, fuentes):
+    """Defecto 2: una placa vista solo en ventas es de reparto, y queda dicho."""
+    d = {f.placa_norm: f for f in dim.dim_unidad(fuentes["unidades"], fuentes["compras"],
+                                                 fuentes["ventas"]).take(20)}
+
+    assert (d["X9Z999"].rol, d["X9Z999"].rol_origen) == ("reparto", "movimiento")
+    assert (d["T1A111"].rol, d["T1A111"].rol_origen) == ("transporte", "maestro")
+
+
+def test_el_maestro_manda_sobre_el_movimiento(spark, fuentes):
+    """El maestro es la fuente declarada; el movimiento solo cubre su silencio."""
+    d = {f.placa_norm: f for f in dim.dim_unidad(fuentes["unidades"], fuentes["compras"],
+                                                 fuentes["ventas"]).take(20)}
+
+    assert d["R2B222"].rol_origen == "maestro"   # vendio, y el maestro ya decia reparto
+
+
+def test_la_placa_que_compro_y_vendio_queda_sin_rol_y_se_dice(spark):
+    """Elegirle un rol seria inventar evidencia; nulo es «no evaluable»."""
+    sin_maestro = spark.createDataFrame(
+        [("A1B222", "COSTA GAS", None, None, "HINO", None, None)], ESQUEMA_UNIDADES)
+    compras = spark.createDataFrame([("A1B222", None)], ESQUEMA_COMPRAS)
+    ventas = spark.createDataFrame([("A1B222", None, "GRA", "GLP A GRANEL", True)],
+                                   ESQUEMA_VENTAS)
+
+    (fila,) = dim.dim_unidad(sin_maestro, compras, ventas).take(5)
+
+    assert fila.rol is None
+    assert fila.rol_origen == "movimiento_ambiguo"
