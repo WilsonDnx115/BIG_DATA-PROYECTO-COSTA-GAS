@@ -102,7 +102,7 @@ def test_el_trabajo_mide_lo_que_necesita_la_prueba_de_escalabilidad(trabajo):
 
 
 def test_el_trabajo_sigue_dentro_del_presupuesto(trabajo):
-    """G.1X, dos trabajadores por defecto, 15 minutos y sin reintentos (ADR 0031)."""
+    """G.1X, dos trabajadores por defecto, 15 minutos y sin reintentos."""
     assert trabajo["WorkerType"] == "G.1X"
     assert trabajo["Timeout"] == 15
     assert trabajo["MaxRetries"] == 0
