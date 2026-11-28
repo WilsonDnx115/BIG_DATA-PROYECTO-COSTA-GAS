@@ -141,6 +141,21 @@ def comparar_con_regla(y, pred_modelo, pred_regla) -> dict:
     return salida
 
 
+def acumular_comparacion(evaluacion_mensual: pd.DataFrame) -> dict | None:
+    """Suma las matrices mensuales de RF y S2+S6 en los mismos cortes temporales."""
+    filas = [r.get("comparacion_regla") for r in evaluacion_mensual.to_dict("records")
+             if isinstance(r.get("comparacion_regla"), dict)]
+    if not filas:
+        return None
+    salida = {}
+    for nombre in ("modelo", "regla_s2_s6"):
+        m = {k: sum(int(f[nombre][k]) for f in filas) for k in ("tp", "fp", "fn", "tn")}
+        salida[nombre] = {**m, **precision_recall(m["tp"], m["fp"], m["fn"])}
+    pm, pr_ = salida["modelo"]["precision"], salida["regla_s2_s6"]["precision"]
+    salida["modelo_supera_a_la_regla"] = None if pm is None or pr_ is None else pm > pr_
+    return salida
+
+
 def regla_s2_s6(facturas: pd.Series, alertas: pd.DataFrame) -> np.ndarray:
     """1 si la factura tiene una alerta S2 o S6 en `fact_alerta_base` (columna factura_id)."""
     marcadas = set(alertas.loc[alertas["senal"].isin(["S2", "S6"]), "factura_id"].astype(str))

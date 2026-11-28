@@ -93,3 +93,24 @@ def test_deriva_de_las_facturas_nuevas_con_los_cortes_del_vigente():
     assert iguales["requiere_reentreno"] is False and corridas["requiere_reentreno"] is True
     pocas = entrenamiento.deriva_de_nuevas(pd.DataFrame({"kg": [1.0] * 10}), ficha)
     assert pocas["estado"] == "insuficiente" and pocas["requiere_reentreno"] is False
+
+
+def test_evaluacion_conserva_bootstrap_inicial_y_regla(monkeypatch):
+    inicial = {"estado": "evaluado", "tp": 8, "fp": 2, "fn": 2, "tn": 18,
+               "pr_auc_mllib": 0.7, "precision_promedio": 0.65}
+    comparacion = {
+        "modelo": {"tp": 8, "fp": 2, "fn": 2, "tn": 18},
+        "regla_s2_s6": {"tp": 7, "fp": 3, "fn": 3, "tn": 17},
+        "modelo_supera_a_la_regla": True,
+    }
+    mensual = pd.DataFrame([{"mes": "2023-01", "estado": "evaluado", "tp": 8, "fp": 2,
+                             "fn": 2, "tn": 18, "n_prueba": 30, "pr_auc_mllib": 0.7,
+                             "precision_promedio": 0.65, "comparacion_regla": comparacion}])
+    monkeypatch.setattr(entrenamiento.mllib, "evaluar_2022_2023", lambda *_a, **_k: dict(inicial))
+    monkeypatch.setattr(entrenamiento.mllib, "evaluar_s12", lambda *_a, **_k: mensual)
+
+    r = entrenamiento.evaluar_modelos(object())
+
+    assert r["evaluacion_2022_2023"]["precision_ic_bootstrap"]["precision"] == pytest.approx(0.8)
+    assert r["matriz_acumulada"]["bootstrap"]["li"] is not None
+    assert r["usa_regla"] is False and r["comparacion_s2_s6"]["modelo_supera_a_la_regla"] is True

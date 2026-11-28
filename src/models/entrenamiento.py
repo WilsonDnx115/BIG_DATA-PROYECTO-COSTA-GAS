@@ -46,6 +46,43 @@ def _pandas(df, columnas, limite: int = 100_000) -> pd.DataFrame:
     return pd.DataFrame([r.asDict() for r in filas], columns=list(columnas))
 
 
+def evaluar_modelos(modelo_factura, alertas_regla: pd.DataFrame | None = None) -> dict:
+    """Evaluación inicial y hacia adelante con matrices, bootstrap, PR-AUC y regla S2+S6."""
+    inicial = mllib.evaluar_2022_2023(modelo_factura, alertas_regla=alertas_regla)
+    if inicial.get("estado") == "evaluado":
+        y, pred = metricas.pares_desde_matriz(**{
+            k: int(inicial[k]) for k in ("tp", "fp", "fn", "tn")})
+        inicial["precision_ic_bootstrap"] = metricas.bootstrap_precision(y, pred)
+    else:
+        inicial["precision_ic_bootstrap"] = None
+    mensual = mllib.evaluar_s12(modelo_factura, inicio=config.INICIO_EVAL_ADELANTE,
+                                fin="2023-07", alertas_regla=alertas_regla)
+    acumulado = metricas.acumular(mensual)
+    comparacion = metricas.acumular_comparacion(mensual)
+
+    def promedio_ponderado(columna: str):
+        pares = [(float(r[columna]), int(r["n_prueba"])) for _, r in mensual.iterrows()
+                 if r.get("estado") == "evaluado" and pd.notna(r.get(columna))
+                 and int(r.get("n_prueba") or 0) > 0]
+        denominador = sum(n for _, n in pares)
+        return sum(v * n for v, n in pares) / denominador if denominador else None
+
+    supera = (comparacion or {}).get("modelo_supera_a_la_regla")
+    return {
+        "estado": "evaluado" if acumulado["meses_evaluados"] else "sin_meses_evaluables",
+        "evaluacion_2022_2023": inicial,
+        "ventana_hacia_adelante": {"inicio": config.INICIO_EVAL_ADELANTE, "fin": "2023-07"},
+        "matriz_acumulada": acumulado,
+        "comparacion_s2_s6": comparacion,
+        "pr_auc_mllib_ponderada": promedio_ponderado("pr_auc_mllib"),
+        "precision_promedio_ponderada": promedio_ponderado("precision_promedio"),
+        "resultados_mensuales": mensual.to_dict("records"),
+        "usa_regla": supera is not True,
+        "motivo_usa_regla": ("RF no supera la precisión de S2+S6 o la comparación no es evaluable"
+                             if supera is not True else None),
+    }
+
+
 def entrenar(modelo_factura, corte: str) -> dict:
     """Pasos 1 a 4. Devuelve el modelo, el umbral, las métricas de validación y los cortes."""
     from pyspark.sql import functions as F  # noqa: PLC0415

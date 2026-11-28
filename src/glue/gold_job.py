@@ -413,6 +413,9 @@ def paso_modelo_s12(spark, args, facturas=None, fecha_corte: str | None = None) 
     if ficha is None:
         print("[evento] S12 sin modelo vigente: se puntua despues del primer --modo entrenar")
         return {"tabla": None, "version": None}
+    if ficha.get("metricas", {}).get("usa_regla") is True:
+        print("[evento] S12 usa la regla S2+S6: el RF no superó su precisión en la evaluación")
+        return {"tabla": None, "version": ficha["version"], "usa_regla": True}
     base = facturas if facturas is not None else tabla_de_modelado(
         spark, args, fecha_corte or dt.date.today().isoformat())
     # La unión tesorería × logística puede traer más de una representación para
@@ -478,17 +481,46 @@ def modo_evento(spark, args) -> dict:
 
 
 def modo_entrenar(spark, args) -> dict:
-    """Reentrenamiento semanal del clasificador S12: entrena, registra y promueve si mejora."""
+    """Reentrena S12, ejecuta la evaluación del informe y guarda evidencia agregada."""
     import datetime as dt  # noqa: PLC0415
+    import pandas as pd  # noqa: PLC0415
+    from pyspark.sql import functions as F  # noqa: PLC0415
 
-    from src.models import entrenamiento  # noqa: PLC0415
+    from src.common import lake_io
+    from src.models import entrenamiento, registro
 
     resumen = _pendiente("entrenar")
     corte = dt.date.today().isoformat()
-    r = entrenamiento.entrenar_y_registrar(tabla_de_modelado(spark, args, corte), corte)
+    facturas = tabla_de_modelado(spark, args, corte)
+    r = entrenamiento.entrenar_y_registrar(facturas, corte)
     resumen.update({"estado": r["estado"], "promovido": r["promovido"]})
     if r.get("ficha"):
         resumen["escrito"].append(r["ficha"]["ruta"])
+    if r["estado"] == "registrado":
+        alertas = (leer_gold(spark, TABLA_ALERTA)
+                   .filter(F.col("senal").isin("S2", "S6"))
+                   .select("factura_id", "senal").dropDuplicates().take(100_000))
+        referencia = pd.DataFrame([a.asDict() for a in alertas], columns=["factura_id", "senal"])
+        evaluacion = entrenamiento.evaluar_modelos(facturas, referencia)
+        evaluacion["grilla_rf"] = r["ficha"]["metricas"].get("grilla_rf")
+        evaluacion["rf_seleccionado"] = {
+            "numTrees": r["ficha"]["metricas"].get("rf_num_trees"),
+            "maxDepth": r["ficha"]["metricas"].get("rf_max_depth"),
+            "umbral": r["ficha"].get("umbral"),
+        }
+        if r.get("promovido"):
+            ficha = r["ficha"]
+            ficha["metricas"]["usa_regla"] = evaluacion["usa_regla"]
+            lake_io.escribir_json(ficha["metricas"], f"{registro.ruta_corrida(corte)}/metricas.json")
+            lake_io.escribir_json(ficha, registro.ruta_vigente())
+        resumen["usa_regla"] = evaluacion["usa_regla"]
+    else:
+        evaluacion = {"estado": r["estado"], "motivo": "no hay entrenamiento evaluable al corte",
+                      "usa_regla": True}
+        resumen["usa_regla"] = True
+    evidencia = f"{registro.ruta_corrida(corte)}/evaluacion.json"
+    lake_io.escribir_json(evaluacion, evidencia)
+    resumen["escrito"].append(evidencia)
     return resumen
 
 
