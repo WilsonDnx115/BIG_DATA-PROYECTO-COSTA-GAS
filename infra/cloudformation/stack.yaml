@@ -1044,12 +1044,6 @@ Resources:
   #      funcion: firmar la carga, estado del lago, KPI y revision documental.
   #      AuthType NONE con validacion del token de Cognito en el codigo
   #      (src/controles/jwt.py) y CORS limitado al dominio de CloudFront.
-  #      Cada funcion lleva DOS permisos: `lambda:InvokeFunctionUrl` y
-  #      `lambda:InvokeFunction`, los dos con la condicion
-  #      `FunctionUrlAuthType: NONE`. Lambda exige las dos acciones para
-  #      servir una URL publica; con una sola la URL responde 403
-  #      AccessDeniedException y el portal muestra «error 403» en cada
-  #      tarjeta (medido el 28/11/2026 contra la URL de `estado`).
   #      Costo: capa gratuita (las invocaciones son de un operador, no de un
   #      publico). Las consultas de Athena del portal son las de desarrollo de
   #      la Tabla 2.7, de pocos KB escaneados.
@@ -1249,26 +1243,10 @@ Resources:
       Principal: "*"
       FunctionUrlAuthType: NONE
 
-  PermisoInvocarPortalFirmar:
-    Type: AWS::Lambda::Permission
-    Properties:
-      Action: lambda:InvokeFunction
-      FunctionName: !Ref PortalFirmar
-      Principal: "*"
-      FunctionUrlAuthType: NONE
-
   PermisoUrlPortalEstado:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunctionUrl
-      FunctionName: !Ref PortalEstado
-      Principal: "*"
-      FunctionUrlAuthType: NONE
-
-  PermisoInvocarPortalEstado:
-    Type: AWS::Lambda::Permission
-    Properties:
-      Action: lambda:InvokeFunction
       FunctionName: !Ref PortalEstado
       Principal: "*"
       FunctionUrlAuthType: NONE
@@ -1281,26 +1259,10 @@ Resources:
       Principal: "*"
       FunctionUrlAuthType: NONE
 
-  PermisoInvocarPortalKpis:
-    Type: AWS::Lambda::Permission
-    Properties:
-      Action: lambda:InvokeFunction
-      FunctionName: !Ref PortalKpis
-      Principal: "*"
-      FunctionUrlAuthType: NONE
-
   PermisoUrlPortalRevision:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunctionUrl
-      FunctionName: !Ref PortalRevision
-      Principal: "*"
-      FunctionUrlAuthType: NONE
-
-  PermisoInvocarPortalRevision:
-    Type: AWS::Lambda::Permission
-    Properties:
-      Action: lambda:InvokeFunction
       FunctionName: !Ref PortalRevision
       Principal: "*"
       FunctionUrlAuthType: NONE
