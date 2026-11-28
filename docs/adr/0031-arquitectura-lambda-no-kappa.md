@@ -29,14 +29,16 @@ el modelo de arquitectura Lambda de Marz y Warren (2015) y la propuesta Kappa de
 | Capa | Componentes Costa Gas | Responsabilidad |
 |---|---|---|
 | Batch | AWS Glue, Spark e Iceberg; `--modo entrenar` | Reprocesar Silver, actualizar Gold y entrenar/evaluar los modelos MLlib sobre el histórico. |
-| Velocidad | S3, Lambda de ingesta y limpieza, EventBridge y `--modo evento` | Procesar cada archivo y puntuar las nuevas entidades con el modelo vigente; el modo evento no entrena. |
+| Velocidad | S3, Lambda de ingesta y limpieza, EventBridge y `--modo evento` | Procesar los archivos y puntuar las nuevas entidades con el modelo vigente; el modo evento no entrena. |
 | Servicio | Athena, Grafana Cloud y portal | Consultar Gold, presentar KPI y alertas y recibir las revisiones del control interno. |
 
 ## Consecuencia
 
 El flujo conserva tres modos de Glue con responsabilidades separadas: evento para puntuación,
-entrenamiento para recalibrar modelos y operación para medir la Tabla 4.8e. No se agrega
-Kinesis ni otro servicio de streaming. La arquitectura y sus referencias ya aparecen en la
+entrenamiento para recalibrar modelos y operación para medir la Tabla 4.8e. `costagas-silver-actualizado`
+permanece deshabilitado durante las corridas controladas A4–A7 para atribuir su costo; se habilita
+después de validarlas, conforme al plan del piloto, y entonces se mide la cadena por evento. No se
+agrega Kinesis ni otro servicio de streaming. La arquitectura y sus referencias ya aparecen en la
 sección 2.1 del informe v18.
 
 ## Referencias
