@@ -113,3 +113,12 @@ def test_la_lambda_de_limpieza_conserva_los_3008_mb_del_adr_0021(plantilla):
     parametro = plantilla["Parameters"]["LambdaMemoriaMB"]
 
     assert parametro["Default"] == 3008
+
+
+def test_el_rol_de_glue_puede_leer_solo_la_sal_de_seudonimizacion(plantilla):
+    rol = plantilla["Resources"]["RolGlue"]["Properties"]
+    declaraciones = [s for p in rol["Policies"] for s in p["PolicyDocument"]["Statement"]]
+    permisos = [s for s in declaraciones if s.get("Action") == "ssm:GetParameter"]
+
+    assert len(permisos) == 1
+    assert "parameter/costagas/seudonimo/sal" in permisos[0]["Resource"]
