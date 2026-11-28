@@ -42,11 +42,13 @@ CORRECCIONES = ("fechas_invertidas",)
 VALIDEZ = ("placa_valida", "kg_con_placa_valida", "kg_positivo", "scop_presente",
            "fecha_valida", "documento_presente", "mes_reconocido", "entidad_id_presente")
 
-# Estos contratos declaran que la fuente no trae placa y que no se atribuye a una unidad.
-# Un 0 en `placa_valida` es «no aplica», no un incumplimiento de META_PLACA_VALIDA.
-FUENTES_SIN_PLACA = {
-    "gastos": ("gastos_proyecto_2019", "otros_gastos_2020"),
-}
+def fuentes_sin_placa() -> dict[str, tuple[str, ...]]:
+    """Fuentes declaradas `placa: no_aplica`, leídas desde el contrato Silver."""
+    from src.silver.contratos import cargar  # noqa: PLC0415
+
+    return {tabla: tuple(f.id for f in contrato.fuentes if f.placa == "no_aplica")
+            for tabla, contrato in cargar().items()
+            if any(f.placa == "no_aplica" for f in contrato.fuentes)}
 
 
 # Fuentes Silver de cada KPI de la Tabla 4.10. Se deriva de la tabla de Gold que lee su
@@ -245,9 +247,11 @@ def construir(spark, ruta_control: str | None = None):
                       sum((F.coalesce(F.col("calidad").getItem(m), F.lit(0.0)) for m in CORRECCIONES),
                           F.lit(0.0)).cast("long")))
 
-    sin_placa = F.coalesce(
-        (F.col("fuente").isin(*FUENTES_SIN_PLACA["gastos"]) & (F.col("tabla") == "gastos")),
-        F.lit(False))
+    sin_placa = F.lit(False)
+    for tabla, fuentes in fuentes_sin_placa().items():
+        if fuentes:
+            sin_placa = sin_placa | ((F.col("tabla") == tabla) & F.col("fuente").isin(*fuentes))
+    sin_placa = F.coalesce(sin_placa, F.lit(False))
     for metrica in VALIDEZ:                        # nula si la corrida no mide esa tasa
         valor = F.col("calidad").getItem(metrica)
         if metrica == "placa_valida":

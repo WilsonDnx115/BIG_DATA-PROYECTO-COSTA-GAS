@@ -20,6 +20,7 @@ llave: [origen, fila]
 fuentes:
   - id: otros_gastos_2020
     familia: F26
+    placa: no_aplica
     archivo: '^GASTOS 2020\.xls$'
     hojas: '^OTROS GASTOS$'
     fila_encabezado: 1
@@ -55,6 +56,7 @@ fuentes:
       I: planta
   - id: gastos_proyecto_2019
     familia: F28
+    placa: no_aplica
     archivo: '^CO01\. GASTOS DETALLADO POR PROYECTO X RANGO DE FECHA\.xls$'
     hojas: '^Sheet1$'
     primera_fila: 3

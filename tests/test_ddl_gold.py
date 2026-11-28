@@ -62,7 +62,9 @@ def ddl(tabla: str) -> Path:
 
 
 def test_hay_un_ddl_por_tabla_declarada():
-    assert len(ARCHIVOS) == 14, [a.name for a in ARCHIVOS]
+    # 14 tablas de Gold más la tabla de control `calidad_silver` catalogada
+    # en el mismo esquema para consultar los bloqueos de KPI.
+    assert len(ARCHIVOS) == 15, [a.name for a in ARCHIVOS]
 
 
 @pytest.mark.parametrize("archivo", ARCHIVOS, ids=lambda a: a.stem)
