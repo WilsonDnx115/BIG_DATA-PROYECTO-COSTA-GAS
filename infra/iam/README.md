@@ -15,6 +15,7 @@ Cada archivo `.json` de esta carpeta es la política tal como está creada en la
 | `costagas-analitica` | Rol de análisis y modelado | Leer `silver/` y `gold/`, consultar en el workgroup `costagas-wg`, lanzar jobs de Glue existentes | Leer `bronze/`; escribir en Silver o Gold |
 | `costagas-gobierno` | Coordinación; calidad y documentación | Leer `silver/` y `gold/`, Athena, costos, y ver IAM, CloudFormation, Lambda, Glue y logs; desde la v4 (25/11/2026) también ver EventBridge, Scheduler, SNS, SQS, CloudWatch, Cognito y CloudFront | Modificar recursos; leer `bronze/` |
 | `costagas-portal-publicar` | Quien publica el portal web (28/11/2026) | Subir, reemplazar y borrar archivos del bucket `costagas-portal-*` e invalidar solo la distribución de CloudFront del portal | Tocar el lago, el código, el stack o cualquier otra distribución |
+| `costagas-carga-landing` | `anghelo.alcantara` (28/11/2026) | Subir archivos a `landing/` (entrada del pipeline) y a `sim/` (escenario B sellado) | Escribir en `bronze/`, `silver/` o `gold/`, que solo escriben las Lambdas y Glue |
 | `costagas-dashboard-lectura` | Usuario técnico `svc-dashboard` (Grafana Cloud) | Leer `gold/`, el catálogo `costagas_gold` y consultar en el workgroup | Ver Silver o Bronze; todo lo demás |
 
 `costagas-powerbi-lectura` se borró el 25/11/2026 (Power BI se reemplazó por Grafana Cloud) y `costagas-emr-opcional` nunca se creó en la cuenta; sus archivos se retiraron de esta carpeta.
