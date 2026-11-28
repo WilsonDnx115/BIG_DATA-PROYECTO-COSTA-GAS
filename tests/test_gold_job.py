@@ -172,6 +172,62 @@ def test_el_modo_evento_ya_no_tiene_pendiente_el_calculo_de_las_senales():
     assert "W07" not in pendientes                 # fact_unidad_mes ya se escribe
 
 
+def test_modelo_factura_se_persiste_con_la_llave_natural(monkeypatch):
+    from src.glue import modelo_factura
+
+    class DF:
+        columns = list(modelo_factura.COLUMNAS)
+
+        def select(self, *columnas):
+            assert list(columnas) == list(modelo_factura.COLUMNAS)
+            return self
+
+    entradas = DF()
+    llamado = {}
+    monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: df)
+    monkeypatch.setattr(gold_job.iceberg, "escribir_merge",
+                        lambda spark, df, tabla, llave: llamado.update(
+                            spark=spark, df=df, tabla=tabla, llave=llave) or "tabla")
+
+    assert gold_job.paso_modelo_factura(object(), object(), facturas=entradas) == "tabla"
+    assert llamado["tabla"] == "modelo_factura" and llamado["llave"] == ("factura_id",)
+
+
+def test_deduplicar_facturas_conserva_una_fila_determinista_por_llave(spark):
+    base = spark.createDataFrame([( "f2", 2), ("f1", 2), ("f1", 1)],
+                                 "factura_id string, valor int")
+    una = gold_job.deduplicar_facturas(base)
+    dos = gold_job.deduplicar_facturas(base)
+    a = [(r.factura_id, r.valor) for r in una.orderBy("factura_id").take(10)]
+    b = [(r.factura_id, r.valor) for r in dos.orderBy("factura_id").take(10)]
+
+    assert a == b == [("f1", 1), ("f2", 2)]
+
+
+def test_s12_puntua_facturas_deduplicadas(monkeypatch):
+    from pyspark.ml import PipelineModel
+    from src.models import mllib, registro
+
+    original = object()
+    deduplicada = object()
+    puntuadas = object()
+    capturado = {}
+    monkeypatch.setattr(registro, "vigente", lambda: {"ruta": "modelo", "umbral": 0.5,
+                                                       "version": "s12-test", "metricas": {}})
+    monkeypatch.setattr(PipelineModel, "load", staticmethod(lambda _ruta: "pipeline"))
+    monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: deduplicada if df is original else df)
+    monkeypatch.setattr(mllib, "puntuar_s12",
+                        lambda df, *_a: capturado.update(entrada_puntuacion=df) or puntuadas)
+    monkeypatch.setattr(mllib, "alertas_s12",
+                        lambda p, df: capturado.update(entrada_alertas=df) or "alertas")
+    monkeypatch.setattr(iceberg, "escribir_merge", lambda *_a, **_k: "tabla")
+
+    r = gold_job.paso_modelo_s12(object(), object(), facturas=original)
+
+    assert r["tabla"] == "tabla"
+    assert capturado == {"entrada_puntuacion": deduplicada, "entrada_alertas": deduplicada}
+
+
 FILAS_COMPRAS_WR06 = [
     # Dentro de la ventana de S2 (2020). La primera no trae SCOP: la dispara.
     ("PETROPERU SA", "F001", "0000123", "2020-03-02", "", 9000.0, 4500.0, 3.45, "T1A111"),

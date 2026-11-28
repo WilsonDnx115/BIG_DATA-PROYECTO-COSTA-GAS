@@ -372,7 +372,32 @@ def tabla_de_modelado(spark, args, fecha_corte: str):
                                     unidades=leer_silver(spark, "unidades"))
 
 
-def paso_modelo_s12(spark, args) -> dict:
+def deduplicar_facturas(facturas):
+    """Una sola fila determinista por `factura_id` antes del MERGE de Gold."""
+    from pyspark.sql import Window  # noqa: PLC0415
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    if "factura_id" not in facturas.columns:
+        raise ValueError("modelo_factura requiere la llave factura_id")
+    orden = Window.partitionBy("factura_id").orderBy(
+        *[F.col(c).cast("string").asc_nulls_first() for c in facturas.columns])
+    return (facturas.withColumn("_orden_factura", F.row_number().over(orden))
+            .filter(F.col("_orden_factura") == 1).drop("_orden_factura"))
+
+
+def paso_modelo_factura(spark, args, facturas=None, fecha_corte: str | None = None) -> str:
+    """Escribe el modelo tabular S12 en Iceberg, deduplicado por su llave natural."""
+    import datetime as dt  # noqa: PLC0415
+
+    from src.glue import modelo_factura  # noqa: PLC0415
+
+    base = facturas if facturas is not None else tabla_de_modelado(
+        spark, args, fecha_corte or dt.date.today().isoformat())
+    estable = deduplicar_facturas(base).select(*modelo_factura.COLUMNAS)
+    return iceberg.escribir_merge(spark, estable, "modelo_factura", ("factura_id",))
+
+
+def paso_modelo_s12(spark, args, facturas=None, fecha_corte: str | None = None) -> dict:
     """WR11: el modelo vigente puntua las facturas y las marcadas entran a fact_alerta por MERGE.
 
     Sin modelo vigente en el registro (todavia no hubo un `--modo entrenar` que lo
@@ -388,10 +413,15 @@ def paso_modelo_s12(spark, args) -> dict:
     if ficha is None:
         print("[evento] S12 sin modelo vigente: se puntua despues del primer --modo entrenar")
         return {"tabla": None, "version": None}
-    facturas = tabla_de_modelado(spark, args, dt.date.today().isoformat())
-    puntuadas = mllib.puntuar_s12(facturas, PipelineModel.load(ficha["ruta"]), ficha["umbral"],
+    base = facturas if facturas is not None else tabla_de_modelado(
+        spark, args, fecha_corte or dt.date.today().isoformat())
+    # La unión tesorería × logística puede traer más de una representación para
+    # una factura. Puntuarla sin colapsar causa varias filas S12 con ids distintos,
+    # que el MERGE por id_alerta no elimina.
+    base = deduplicar_facturas(base)
+    puntuadas = mllib.puntuar_s12(base, PipelineModel.load(ficha["ruta"]), ficha["umbral"],
                                   ficha["version"])
-    alertas = mllib.alertas_s12(puntuadas, facturas)
+    alertas = mllib.alertas_s12(puntuadas, base)
     return {"tabla": iceberg.escribir_merge(spark, alertas, TABLA_ALERTA, LLAVE_ALERTA),
             "version": ficha["version"]}
 
@@ -399,6 +429,8 @@ def paso_modelo_s12(spark, args) -> dict:
 def modo_evento(spark, args) -> dict:
     """Corrida normal por evento: Silver → hechos y dimensiones de Gold."""
     resumen = _pendiente("evento")
+    import datetime as dt  # noqa: PLC0415
+
     resumen["escrito"].append(paso_mapreduce(spark, args))
     resumen["escrito"].extend(paso_dimensiones(spark, args))
     resumen["escrito"].append(paso_balance(spark, args))
@@ -431,11 +463,14 @@ def modo_evento(spark, args) -> dict:
     resumen["senales_sin_fuente"] = senales["omitidas"]
     resumen["kpi_4_publicable"] = calidad_kpi4["publicable"]
     resumen["kpi_4_motivo"] = calidad_kpi4["motivo"]
-    resumen["escrito"].append(paso_unidad_mes(spark, unidad_mes_puntuado,
-                                               senales.pop("alertas_df")))
+    alertas_regla = senales.pop("alertas_df")
+    resumen["escrito"].append(paso_unidad_mes(spark, unidad_mes_puntuado, alertas_regla))
     resumen["escrito"].append(paso_fact_serie(spark, unidad_mes_puntuado,
                                                entradas["ventas_detalle"], args.lake_uri))
-    modelo = paso_modelo_s12(spark, args)
+    fecha_corte = dt.date.today().isoformat()
+    facturas = tabla_de_modelado(spark, args, fecha_corte)
+    resumen["escrito"].append(paso_modelo_factura(spark, args, facturas=facturas))
+    modelo = paso_modelo_s12(spark, args, facturas=facturas, fecha_corte=fecha_corte)
     if modelo["tabla"]:
         resumen["escrito"].append(modelo["tabla"])
     resumen["modelo_s12"] = modelo["version"]
