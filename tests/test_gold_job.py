@@ -120,14 +120,15 @@ def test_ninguna_senal_se_pierde_por_el_camino():
 
 
 def test_lo_que_falta_hoy_dice_a_quien_le_toca():
-    """S7 y S9 esperan unidad_mes; S11 no tiene fuente en la entrega."""
-    _, omitidas = gold_job.senales_calculables({"compras", "unidades", "tesoreria", "tc", "ventas_detalle",
-                                                "distribuidores", "puente_clientes"})
+    """S7 y S9 esperan unidad_mes; S11 ya tiene producción Silver."""
+    _, omitidas = gold_job.senales_calculables({"compras", "unidades", "tesoreria", "tc", "produccion",
+                                                "ventas_detalle", "distribuidores", "puente_clientes"})
 
-    assert set(omitidas) == {"S7", "S9", "S11"}
+    assert set(omitidas) == {"S7", "S9"}
     assert omitidas["S7"] == "falta unidad_mes"
     assert omitidas["S9"] == "falta unidad_mes"
-    assert "no esta cubierta" in omitidas["S11"]
+    calculables, omitidas = gold_job.senales_calculables(set(TODAS))
+    assert "S11" in calculables and "S11" not in omitidas
 
 
 def test_cada_senal_declarada_existe_en_senales_spark():

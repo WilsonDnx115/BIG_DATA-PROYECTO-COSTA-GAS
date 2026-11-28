@@ -32,9 +32,14 @@ def test_las_columnas_salen_del_contrato_y_no_de_una_lista_a_mano():
 
 
 def test_solo_se_declaran_disponibles_las_interfaces_que_tienen_fuente():
-    """`unidad_mes` espera el contrato de gastos y `produccion` no esta cubierta."""
+    """`unidad_mes` aún la arma el hecho Gold, no una tabla Silver directa."""
     assert set(interfaces.DISPONIBLES) < set(contratos.ENTRADAS)
-    assert set(contratos.ENTRADAS) - set(interfaces.DISPONIBLES) == {"unidad_mes", "produccion"}
+    assert set(contratos.ENTRADAS) - set(interfaces.DISPONIBLES) == {"unidad_mes"}
+
+
+def test_produccion_real_tiene_una_interfaz_declarada():
+    assert "produccion" in interfaces.DISPONIBLES
+    assert interfaces.columnas("produccion") == list(contratos.ENTRADAS["produccion"][1])
 
 
 def test_la_fuente_del_tipo_de_cambio_es_la_del_extractor():

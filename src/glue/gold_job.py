@@ -50,7 +50,6 @@ FUNCIONES_SENAL = {"S5": senales_spark.s5_distribuidores, "S10": senales_spark.s
 # Por que falta cada entrada que hoy no existe, para que el log lo diga una vez y
 # no haya que buscarlo en el repositorio.
 MOTIVO_ENTRADA = {
-    "produccion": "silver/produccion_diaria no esta cubierta en la entrega",
     "tc": "falta la extraccion del BCRP en landing/externo/bcrp/",
     "puente_clientes": "falta Silver clientes o la sal de seudonimizacion (SEUDONIMO_SAL o SSM)",
 }
@@ -160,6 +159,10 @@ def entradas_de_senales(spark, args) -> dict:
     con la misma llave de factura que logistica, no una interfaz aparte.
     """
     silver = {t: leer_silver(spark, t) for t in ("compras_glp", "unidades")}
+    try:
+        silver["produccion_diaria"] = leer_silver(spark, "produccion_diaria")
+    except Exception as e:                  # noqa: BLE001 - S11 se omite si no está catalogada
+        print(f"[evento] produccion no disponible: {type(e).__name__}")
     entradas = interfaces.construir(spark, silver, args.lake_uri)
     entradas["tesoreria"] = leer_silver(spark, "pedidos_proveedor")
     entradas["ventas_detalle"] = leer_silver(spark, "ventas_detalle")
