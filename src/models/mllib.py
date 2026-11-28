@@ -70,7 +70,7 @@ def _indexador():
     return StringIndexer(inputCol="proveedor_id", outputCol="proveedor_idx", handleInvalid="keep")
 
 
-def pipeline_s12():
+def pipeline_s12(arboles: int | None = None, profundidad: int | None = None):
     """Pipeline del Random Forest (Tabla 4.6)."""
     from pyspark.ml import Pipeline  # noqa: PLC0415
     from pyspark.ml.classification import RandomForestClassifier  # noqa: PLC0415
@@ -78,7 +78,8 @@ def pipeline_s12():
 
     ensamblador = VectorAssembler(inputCols=columnas_de_entrada() + ["proveedor_idx"], outputCol="features")
     bosque = RandomForestClassifier(labelCol=ETIQUETA, featuresCol="features", weightCol=PESO,
-                                    numTrees=config.RF_ARBOLES, maxDepth=config.RF_PROFUNDIDAD,
+                                    numTrees=arboles or config.RF_ARBOLES,
+                                    maxDepth=profundidad or config.RF_PROFUNDIDAD,
                                     seed=config.SEMILLA)
     return Pipeline(stages=[_indexador(), ensamblador, bosque])
 
@@ -119,9 +120,38 @@ def conjunto_de_entrenamiento(modelo_factura):
     return pesos_clase(preparar_variables(maduras))
 
 
-def entrenar_clasificador_s12(modelo_factura):
+def entrenar_clasificador_s12(modelo_factura, arboles: int | None = None,
+                              profundidad: int | None = None):
     """Random Forest ajustado solo con las etiquetas maduras. Devuelve el PipelineModel."""
-    return pipeline_s12().fit(conjunto_de_entrenamiento(modelo_factura))
+    return pipeline_s12(arboles, profundidad).fit(conjunto_de_entrenamiento(modelo_factura))
+
+
+def elegir_hiperparametros(entrenamiento, validacion) -> dict:
+    """Evalúa la grilla de la Tabla 4.6b en validación temporal, nunca en la prueba."""
+    filas = []
+    for arboles in config.RF_GRILLA_ARBOLES:
+        for profundidad in config.RF_GRILLA_PROFUNDIDAD:
+            modelo = entrenar_clasificador_s12(entrenamiento, arboles, profundidad)
+            umbral = elegir_umbral(_probabilidades(modelo, validacion))
+            filas.append({"numTrees": arboles, "maxDepth": profundidad,
+                          "precision": umbral["precision"], "recall": umbral["recall"],
+                          "umbral": umbral["umbral"], "cumple_recall":
+                          umbral["recall"] is not None and umbral["recall"] >= config.RECALL_MIN_RETADOR})
+    if not filas:
+        return {"tabla": [], "elegida": None, "criterio": "sin combinaciones evaluables"}
+    con_recall = [f for f in filas if f["cumple_recall"]]
+    if con_recall:
+        elegida = max(con_recall, key=lambda f: (f["precision"] or 0.0,
+                                                f["recall"] or 0.0,
+                                                -f["numTrees"], -f["maxDepth"]))
+        criterio = "mayor precisión entre combinaciones con recall >= RECALL_MIN_RETADOR"
+    else:
+        elegida = max(filas, key=lambda f: (f["recall"] if f["recall"] is not None else -1.0,
+                                            f["precision"] if f["precision"] is not None else -1.0))
+        criterio = "ninguna alcanzó recall mínimo; se eligió la de mayor recall y se reporta"
+    return {"tabla": filas, "elegida": elegida, "criterio": criterio}
+
+
 
 
 def entrenar_referencias(modelo_factura) -> dict:

@@ -58,16 +58,28 @@ def entrenar(modelo_factura, corte: str) -> dict:
     if clases != {0.0, 1.0}:
         return {"estado": "no_evaluable_entrenamiento_sin_dos_clases", "corte": str(corte)}
 
-    modelo = mllib.entrenar_clasificador_s12(entrenamiento.withColumn("madura", F.lit(True)))
+    grilla = mllib.elegir_hiperparametros(entrenamiento, validacion)
+    if grilla["elegida"] is None:
+        return {"estado": "no_evaluable_grilla_vacia", "corte": str(corte), "grilla": grilla}
+    elegido = grilla["elegida"]
+    modelo = mllib.entrenar_clasificador_s12(entrenamiento.withColumn("madura", F.lit(True)),
+                                            elegido["numTrees"], elegido["maxDepth"])
+    referencias = mllib.entrenar_referencias(entrenamiento.withColumn("madura", F.lit(True)))
     pares = mllib._probabilidades(modelo, validacion)  # noqa: SLF001
     umbral = mllib.elegir_umbral(pares)
     pr_auc = metricas.pr_auc_mllib(modelo.transform(mllib.preparar_variables(validacion)))
     cortes = deriva.deciles_entrenamiento(_pandas(entrenamiento, VARIABLES_DERIVA), VARIABLES_DERIVA)
     return {"estado": "entrenado", "corte": str(corte), "modelo": modelo, "umbral": umbral["umbral"],
+            "grilla": grilla,
             "metricas": {"precision": umbral["precision"], "recall": umbral["recall"],
                          "cumple_meta": umbral["cumple_meta"], "pr_auc": pr_auc,
                          "umbral": umbral["umbral"], "n_entrenamiento": entrenamiento.count(),
-                         "n_validacion": validacion.count(), "cortes_deriva": cortes}}
+                         "n_validacion": validacion.count(), "cortes_deriva": cortes,
+                         "rf_num_trees": elegido["numTrees"],
+                         "rf_max_depth": elegido["maxDepth"],
+                         "importancias_rf": mllib.importancias(modelo),
+                         "reglas_arbol": mllib.reglas(referencias["arbol"]),
+                         "importancias_arbol": mllib.importancias(referencias["arbol"])}}
 
 
 def entrenar_y_registrar(modelo_factura, corte: str, base: str | None = None,
@@ -76,7 +88,8 @@ def entrenar_y_registrar(modelo_factura, corte: str, base: str | None = None,
     resultado = entrenar(modelo_factura, corte)
     if resultado["estado"] != "entrenado":
         return {**resultado, "promovido": False}
-    ficha = registro.guardar(resultado["modelo"], resultado["metricas"], base=base, fecha=str(corte),
+    metricas_registro = {**resultado["metricas"], "grilla_rf": resultado.get("grilla")}
+    ficha = registro.guardar(resultado["modelo"], metricas_registro, base=base, fecha=str(corte),
                              umbral=resultado["umbral"])
     promovido = registro.promover_si_mejora(ficha, actual=actual, base=base)
     return {"estado": "registrado", "ficha": ficha, "promovido": promovido}

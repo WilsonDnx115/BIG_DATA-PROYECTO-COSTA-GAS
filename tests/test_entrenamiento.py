@@ -29,6 +29,8 @@ def datos(spark, monkeypatch):
     from src.common import config
 
     monkeypatch.setattr(config, "RF_ARBOLES", 10)          # solo para que la prueba corra rápido
+    monkeypatch.setattr(config, "RF_GRILLA_ARBOLES", (10,))
+    monkeypatch.setattr(config, "RF_GRILLA_PROFUNDIDAD", (4,))
     spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
     spark.conf.set("spark.sql.execution.arrow.pyspark.fallback.enabled", "false")
     return spark.createDataFrame(facturas())
@@ -56,6 +58,7 @@ def test_entrenar_deja_umbral_metricas_y_cortes(datos):
     assert m["n_validacion"] > 0 and m["n_entrenamiento"] > m["n_validacion"]
     assert 0 <= m["pr_auc"] <= 1 and m["precision"] is not None
     assert set(m["cortes_deriva"]) == set(entrenamiento.VARIABLES_DERIVA)
+    assert m["rf_num_trees"] == 10 and m["rf_max_depth"] == 4
     assert m["cortes_deriva"]["ratio_carga_capacidad"]["n"] == 0          # sin capacidad conocida: sin cortes
 
 
