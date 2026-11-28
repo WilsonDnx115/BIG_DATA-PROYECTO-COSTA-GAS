@@ -16,6 +16,29 @@ from src.glue import iceberg, senales_spark
 
 # Unidad de transporte si su clase o su uso la nombran; si no, de reparto.
 PATRON_TRANSPORTE = "CISTERNA|TRACTO|GRANELERO|REMOLQUE|SEMIRREMOLQUE"
+
+# Fuentes de movimiento que aportan placas al universo de `dim_unidad`, y que rol
+# implica haber visto la placa en cada una. La regla es la de CLAUDE.md: las
+# compras de GLP a granel las hacen cisternas (transporte) y las ventas por
+# unidad son reparto. Un gasto de combustible no dice el rol: dice que la unidad
+# existe, y por eso `gastos` aporta la placa con rol nulo.
+#
+# Que esten TODAS las fuentes que usan los hechos es lo que mantiene la
+# integridad referencial de AR05: la corrida del 28/11 dejo 45 filas de
+# `fact_unidad_mes` sin pareja porque `gastos` y `ventas_unidad_mes` no entraban
+# aqui (evidencia: docs/evidencias/corrida_gold_2026-11-28.md).
+ROL_POR_FUENTE = {
+    "compras": "transporte",
+    "ventas": "reparto",
+    "ventas_unidad_mes": "reparto",
+    "gastos": None,
+}
+
+# Columnas de `dim_unidad`, en el orden del DDL. Fuente unica del esquema: si
+# cambia esta tupla hay que regenerar `sql/athena/ddl/gold_dim_unidad.sql` en el
+# mismo cambio, y `tests/test_dimensiones.py` lo exige.
+COLUMNAS_UNIDAD = ("placa_norm", "empresa", "marca", "clase", "capacidad_kg",
+                   "habilitada_glp", "rol", "rol_origen", "presente_en_maestro")
 PATRON_PRESENTACION = limpieza._RE_PRESENTACION.pattern   # noqa: SLF001
 PATRON_DIGITOS = "([0-9]+)"
 
@@ -49,12 +72,48 @@ def dim_tiempo(spark, anio_ini: int | None = None, anio_fin: int | None = None):
             .orderBy("id_tiempo"))
 
 
-def dim_unidad(unidades, compras=None, ventas=None):
+def placas_vistas(fuentes: dict):
+    """Placas vistas en los movimientos, con los roles que implican sus fuentes.
+
+    Devuelve una fila por placa con `roles_vistos`, el conjunto de roles que las
+    fuentes implican. `collect_set` descarta los nulos, asi que una placa que
+    solo aparece en `gastos` llega con el conjunto vacio: entra al universo sin
+    que nadie le atribuya un rol.
+    """
+    from functools import reduce  # noqa: PLC0415
+
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    partes = []
+    for nombre, df in fuentes.items():
+        if df is None or "placa_norm" not in df.columns:
+            continue
+        rol = ROL_POR_FUENTE[nombre]
+        partes.append(df.select(
+            "placa_norm",
+            (F.lit(rol) if rol else F.lit(None).cast("string")).alias("rol_visto"),
+        ).filter(F.col("placa_norm").isNotNull()).distinct())
+    if not partes:
+        return None
+    todas = reduce(lambda a, b: a.unionByName(b), partes)
+    return (todas.groupBy("placa_norm")
+            .agg(F.array_sort(F.collect_set("rol_visto")).alias("roles_vistos")))
+
+
+def dim_unidad(unidades, compras=None, ventas=None, gastos=None, ventas_unidad_mes=None):
     """Una fila por placa: rol, capacidad, habilitacion GLP, empresa y si esta en el maestro.
 
     El universo son las placas vistas en los movimientos mas las del maestro de
     vehiculos; `presente_en_maestro` dice si la placa figura en el maestro, que
-    es justo lo que miran S4 y S7.
+    es justo lo que miran S4 y S7. **Toda fuente que alimente un hecho tiene que
+    entrar aqui**, o el hecho queda con filas huerfanas que desaparecen del
+    tablero sin avisar (AR05).
+
+    El rol sale del maestro cuando su clase o su uso lo nombran. Cuando el
+    maestro no lo dice, se deduce del movimiento, y `rol_origen` deja escrito de
+    donde vino: `maestro`, `movimiento` o `movimiento_ambiguo` cuando la misma
+    placa compro a granel y vendio por unidad. En ese caso el rol queda **nulo**:
+    la unidad no es evaluable en el modelo base, que es distinto de elegirle uno.
     """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
@@ -75,21 +134,28 @@ def dim_unidad(unidades, compras=None, ventas=None):
                     F.max("rol").alias("rol"))
                .withColumn("presente_en_maestro", F.lit(True)))
 
-    vistas = None
-    for df in (compras, ventas):
-        if df is None or "placa_norm" not in df.columns:
-            continue
-        placas = df.select("placa_norm").filter(F.col("placa_norm").isNotNull()).distinct()
-        vistas = placas if vistas is None else vistas.unionByName(placas)
-    if vistas is None:
-        return maestro
+    vistos = placas_vistas({"compras": compras, "ventas": ventas, "gastos": gastos,
+                            "ventas_unidad_mes": ventas_unidad_mes})
+    vacio = F.array().cast("array<string>")
 
-    return (vistas.distinct()
-            .join(F.broadcast(maestro), "placa_norm", "left_outer")   # el maestro es chico
+    universo = maestro.select("placa_norm")
+    if vistos is not None:
+        universo = universo.unionByName(vistos.select("placa_norm"))
+    salida = universo.distinct().join(F.broadcast(maestro), "placa_norm", "left_outer")
+    salida = (salida.join(vistos, "placa_norm", "left_outer") if vistos is not None
+              else salida.withColumn("roles_vistos", vacio))
+
+    roles = F.coalesce(F.col("roles_vistos"), vacio)
+    del_movimiento = F.when(F.size(roles) == 1, F.element_at(roles, 1))
+    return (salida
             .withColumn("presente_en_maestro",
                         F.coalesce(F.col("presente_en_maestro"), F.lit(False)))
-            .unionByName(maestro, allowMissingColumns=True)
-            .dropDuplicates(["placa_norm"]))
+            .withColumn("rol_origen",
+                        F.when(F.col("rol").isNotNull(), F.lit("maestro"))
+                        .when(del_movimiento.isNotNull(), F.lit("movimiento"))
+                        .when(F.size(roles) > 1, F.lit("movimiento_ambiguo")))
+            .withColumn("rol", F.coalesce(F.col("rol"), del_movimiento))
+            .select(*COLUMNAS_UNIDAD))
 
 
 def dim_persona(compras=None, ventas=None):
@@ -199,8 +265,10 @@ def construir(spark, fuentes: dict) -> dict:
         "dim_contraparte": dim_contraparte(fuentes.get("maestro")),
     }
     if fuentes.get("unidades") is not None:
-        salida["dim_unidad"] = dim_unidad(fuentes["unidades"], fuentes.get("compras"),
-                                          fuentes.get("ventas"))
+        salida["dim_unidad"] = dim_unidad(
+            fuentes["unidades"], fuentes.get("compras"), fuentes.get("ventas"),
+            gastos=fuentes.get("gastos"),
+            ventas_unidad_mes=fuentes.get("ventas_unidad_mes"))
     if fuentes.get("ventas") is not None:
         salida["dim_producto"] = dim_producto(fuentes["ventas"])
     return {k: v for k, v in salida.items() if v is not None}
