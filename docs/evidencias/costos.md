@@ -37,6 +37,5 @@ la tarifa STANDARD a las corridas FLEX sobrestimaría el gasto.
   marginal esperado: US$ 0.00.
 - La consulta Athena del control S12 escaneó 13 265 bytes; a US$ 5/TB, el costo redondea a
   US$ 0.000000.
-- El costo real final de Cost Explorer, el costo de operación por entrega y el costo total de
-  desarrollo/pruebas se completan al cierre, después de las corridas pendientes. No se estiman
-  aquí como mediciones.
+- Las corridas A4–A9 generan los importes individuales que se agregan aquí junto con el costo total
+  de Cost Explorer, el costo de operación por entrega y el costo total de desarrollo/pruebas.

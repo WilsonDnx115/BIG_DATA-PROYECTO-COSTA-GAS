@@ -1,7 +1,7 @@
 -- WP 0.8 / A11. Métricas de priorización y disponibilidad de revisión documental.
 -- Acotar siempre por particiones anio/mes. Ajustar el periodo al corte evaluado.
--- La tabla revision_alerta no almacena evidencia_ref ni identidad del autor del modelo;
--- por ello la precisión documental se deja NULL hasta conciliar el expediente externo.
+-- revision_alerta no almacena referencia de evidencia ni identidad del autor del modelo;
+-- por ello esta consulta no certifica precisión documental con sus filas actuales.
 WITH alertas AS (
   SELECT id_alerta, senal, fecha, puntaje, grado_evidencia, anio, mes
   FROM costagas_gold.fact_alerta
@@ -43,5 +43,5 @@ SELECT alertas_periodo, top_disponibles, top_revisadas_operativas,
        CAST(NULL AS DOUBLE) AS precision_top20_documental,
        CAST(NULL AS DOUBLE) AS tasa_base_control_aleatorio,
        CAST(NULL AS DOUBLE) AS recuperacion_casos_conocidos,
-       'pendiente: evidencia independiente y muestra de control no están en Gold' AS limitacion
+       'no cubierto: evidencia independiente y muestra de control no están en Gold' AS limitacion
 FROM resumen

@@ -19,6 +19,8 @@ def test_consultas_filtran_particiones_y_no_exponen_identificadores():
         assert "group by anio, mes" in consulta or "partition by" in consulta
     assert "precision_top20_documental" in sql
     assert "cast(null as double)" in sql
+    assert "'pendiente" not in sql
+    assert "'no cubierto:" in sql
     assert "revisor_hash" not in sql and "nota" not in sql
 
 
