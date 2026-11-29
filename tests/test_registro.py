@@ -95,3 +95,34 @@ def test_las_rutas_del_modelo_respetan_lake_uri_del_job():
     assert registro.ruta_vigente(base=base) == (
         "s3://lago-pruebas/gold/_modelos/s12/vigente.json"
     )
+
+
+class EscritorFalso:
+    def __init__(self, registro_llamadas):
+        self.llamadas = registro_llamadas
+
+    def overwrite(self):
+        self.llamadas.append("overwrite")
+        return self
+
+    def save(self, destino):
+        self.llamadas.append(("save", destino))
+
+
+class ModeloMllibFalso:
+    """Imita la API de PipelineModel: write().overwrite().save(ruta)."""
+
+    def __init__(self):
+        self.llamadas = []
+
+    def write(self):
+        return EscritorFalso(self.llamadas)
+
+    def save(self, destino):  # pragma: no cover - no debe usarse
+        raise AssertionError("save() sin overwrite falla si la corrida del dia ya existe")
+
+
+def test_modelo_mllib_se_guarda_con_overwrite():
+    modelo = ModeloMllibFalso()
+    assert registro._guardar_modelo(modelo, "s3://lago/gold/_modelos/s12/corrida=x/modelo")         == "s3://lago/gold/_modelos/s12/corrida=x/modelo"
+    assert modelo.llamadas == ["overwrite", ("save", "s3://lago/gold/_modelos/s12/corrida=x/modelo")]

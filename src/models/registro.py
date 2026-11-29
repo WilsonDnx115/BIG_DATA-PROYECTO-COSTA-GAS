@@ -54,7 +54,14 @@ def _leer_json(ruta: str) -> dict | None:
 
 
 def _guardar_modelo(modelo, destino: str) -> str:
-    """Spark MLlib guarda con `save()`; scikit-learn se serializa con pickle."""
+    """Spark MLlib guarda con `write().overwrite()`; scikit-learn se serializa con pickle.
+
+    Repetir la corrida del mismo día reemplaza su modelo: la corrida se identifica por la
+    fecha de corte, y `save()` sin overwrite falla si la carpeta ya existe.
+    """
+    if hasattr(modelo, "write"):
+        modelo.write().overwrite().save(destino)
+        return destino
     if hasattr(modelo, "save"):
         modelo.save(destino)
         return destino
