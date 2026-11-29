@@ -50,6 +50,18 @@ def test_faltantes_con_centinela_y_marca(datos):
     assert p.filter(p.usd_kg_vs_mediana.isNull()).count() == 0
 
 
+def test_factura_sin_kg_no_entra_al_modelo(spark):
+    """Sin kg la factura no se puntua ni entrena: el faltante delataria la etiqueta."""
+    df = facturas(n=40)
+    df.loc[[3, 7], "kg"] = np.nan
+    spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
+    p = mllib.preparar_variables(spark.createDataFrame(df))
+    ids = {r["factura_id"] for r in p.select("factura_id").take(100)}
+    assert len(ids) == 38 and not {"F3", "F7"} & ids
+    modelo = mllib.pipeline_s12(10, 3).fit(mllib.pesos_clase(p))
+    assert modelo.transform(p).count() == 38                     # el VectorAssembler no ve nulos
+
+
 def test_peso_de_clase_equilibra_las_dos_clases(datos):
     p = mllib.pesos_clase(mllib.preparar_variables(datos))
     suma = {r["etiqueta_s12"]: r["s"] for r in p.groupBy("etiqueta_s12").sum("peso")
