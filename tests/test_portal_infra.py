@@ -23,7 +23,8 @@ from src.portal import CABECERA_TOKEN
 
 RAIZ = Path(__file__).resolve().parents[1]
 PLANTILLA = RAIZ / "infra" / "cloudformation" / "stack.yaml"
-DEPLOY = RAIZ / "infra" / "scripts" / "deploy.sh"
+# `config.js` lo genera el script que publica el portal, que usan deploy.sh y cd.yml (W23).
+PUBLICAR = RAIZ / "infra" / "scripts" / "publicar_portal.sh"
 APP_JS = RAIZ / "portal" / "app.js"
 
 FUNCIONES = ("firmar", "estado", "kpis", "revision")
@@ -120,10 +121,10 @@ def test_las_funciones_no_reciben_el_origen_del_portal(recursos):
 
 @pytest.mark.parametrize("funcion", FUNCIONES)
 def test_el_navegador_recibe_una_ruta_relativa_y_no_la_url_de_funcion(funcion):
-    deploy = DEPLOY.read_text(encoding="utf-8")
+    publicar = PUBLICAR.read_text(encoding="utf-8")
 
-    assert f'{funcion}: "/api/{funcion}"' in deploy
-    assert f'$(salida UrlPortal{RECURSOS[funcion]})' not in deploy, \
+    assert f'{funcion}: "/api/{funcion}"' in publicar
+    assert f'$(salida UrlPortal{RECURSOS[funcion]})' not in publicar, \
         "la URL de funcion no se publica en config.js"
 
 
