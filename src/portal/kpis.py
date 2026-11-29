@@ -17,6 +17,9 @@ KPI sin su vista no es un KPI en cero.
 | 3   | compras con segundo registro coincidente (%) | modelo_factura       |
 | 4   | combustible por tonelada (S/ por t)          | fact_unidad_mes      |
 | 5   | confirmacion documental de alertas (%)       | fact_alerta          |
+
+El tablero (`portal/tablero.html`) pide ademas `cubo_unidad`, `semaforo`, `alertas` y
+`mercado`, que estan en la misma lista cerrada.
 """
 from __future__ import annotations
 
@@ -29,7 +32,11 @@ from src.portal import manejar
 BASE = os.environ.get("BASE_GOLD", "costagas_gold")
 VISTAS = {f"kpi_{n}": f"v_kpi_{n}" for n in range(1, 6)}
 VISTAS.update({"cubo_unidad": "v_cubo_unidad", "semaforo": "v_semaforo_unidades",
-               "alertas": "v_alerta"})
+               "alertas": "v_alerta",
+               # `mercado_mes` es una tabla, no una vista: el tablero la lee para el tipo de
+               # cambio y el precio de la plaza. Es contexto del entorno, no una medicion de la
+               # empresa (sql/athena/ddl/gold_mercado_mes.sql).
+               "mercado": "mercado_mes"})
 FILAS_MAXIMAS = 500
 ESPERA_MAXIMA_S = 20
 PASO_ESPERA_S = 0.5

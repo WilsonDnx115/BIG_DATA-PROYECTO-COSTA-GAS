@@ -19,7 +19,19 @@ RAIZ = Path(__file__).resolve().parents[1]
 DIR = RAIZ / "dashboards" / "grafana"
 DIR_VISTAS = RAIZ / "sql" / "athena" / "vistas"
 
-PAGINAS = ("01_resumen", "02_balance_unidades", "03_bandeja", "05_semaforo")
+PAGINAS = ("01_resumen", "02_balance_unidades", "03_bandeja", "04_mercado",
+            "05_semaforo", "06_revision_ciega")
+
+# Cada pagina copia su consulta de aqui. El archivo .sql es la fuente: es el que se corre y se
+# mide en Athena (docs/evidencias/consultas_tablero_medidas.md).
+CONSULTA_DE = {"01_resumen": "resumen", "02_balance_unidades": "balance_unidades",
+               "03_bandeja": "bandeja", "04_mercado": "mercado", "05_semaforo": "semaforo",
+               "06_revision_ciega": "revision_ciega"}
+DIR_SQL = RAIZ / "sql" / "athena" / "tablero"
+
+# La revision ciega no puede mostrar lo que el modelo opina: veria el revisor y su juicio
+# dejaria de ser independiente (informe v18, Tabla 4.11; docs/validacion/protocolo_ciego.md).
+OPINION_DEL_MODELO = ("puntaje", "probabilidad", "grado_evidencia")
 
 # Columnas que nunca pueden salir en un tablero (CLAUDE.md, «Datos y privacidad»).
 PROHIBIDAS = ("razon_social", "nombre_hash", "documento_hash", "ruc", "dni", "conductor",
@@ -132,3 +144,32 @@ def test_el_readme_lista_cada_pagina():
     readme = (DIR / "README.md").read_text(encoding="utf-8")
     for nombre in PAGINAS:
         assert f"{nombre}.json" in readme
+
+
+@pytest.mark.parametrize("nombre", PAGINAS)
+def test_la_pagina_copia_su_consulta_del_archivo_sql(nombre):
+    """Una sola fuente para cada consulta: el .sql, que es el que se corre en Athena.
+
+    Si el JSON y el archivo divergen, el tablero muestra algo que nadie midio. Paso el
+    28/11/2026 con `resumen.sql`: el archivo se corrigio y el JSON siguio con la version que
+    fallaba.
+    """
+    esperado = (DIR_SQL / f"{CONSULTA_DE[nombre]}.sql").read_text(encoding="utf-8")
+
+    assert consultas(pagina(nombre)) == [esperado]
+
+
+def test_la_revision_ciega_no_muestra_lo_que_opina_el_modelo():
+    """Sin puntaje, probabilidad ni grado de evidencia: es lo que la hace ciega."""
+    palabras = {c.lower() for c in re.findall(r"\b\w+\b",
+                                              sin_comentarios(consultas(pagina("06_revision_ciega"))[0]))}
+
+    assert not palabras & set(OPINION_DEL_MODELO)
+
+
+def test_las_demas_paginas_si_pueden_mostrar_el_puntaje():
+    """Para que la prueba de arriba signifique algo: la bandeja normal si lo muestra."""
+    palabras = {c.lower() for c in re.findall(r"\b\w+\b",
+                                              sin_comentarios(consultas(pagina("03_bandeja"))[0]))}
+
+    assert palabras & set(OPINION_DEL_MODELO)

@@ -147,11 +147,13 @@ window.COSTAGAS = {
     grupoUsuarios: "$(salida CognitoUserPoolId)",
     cliente: "$(salida CognitoClientId)"
   },
+  // Rutas del mismo origen: CloudFront las reenvia a cada funcion y firma la peticion
+  // con SigV4 (OAC). Las URL de funcion ya no son publicas ni aparecen en el navegador.
   funciones: {
-    firmar: "$(salida UrlPortalFirmar)",
-    estado: "$(salida UrlPortalEstado)",
-    kpis: "$(salida UrlPortalKpis)",
-    revision: "$(salida UrlPortalRevision)"
+    firmar: "/api/firmar",
+    estado: "/api/estado",
+    kpis: "/api/kpis",
+    revision: "/api/revision"
   },
   dominio: "$(salida PortalUrl)"
 };
