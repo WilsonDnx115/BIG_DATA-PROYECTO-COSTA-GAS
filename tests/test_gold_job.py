@@ -351,3 +351,40 @@ def test_materializar_guarda_en_cache_y_cuenta_una_vez():
     t = Tabla()
     assert gold_job.materializar(t) is t
     assert llamadas == ["cache", "count"]
+
+
+def test_las_columnas_de_calidad_son_las_del_ddl():
+    """El MERGE escribe UPDATE SET *: las columnas tienen que ser las de la tabla, en su orden."""
+    import re
+    from pathlib import Path
+
+    ddl = Path("sql/athena/ddl/gold_calidad_silver.sql").read_text(encoding="utf-8")
+    cuerpo = ddl[ddl.index("(") + 1:ddl.index("LOCATION")]
+    columnas = tuple(re.findall(r"^\s*(\w+)\s+(?:string|bigint|int|double|boolean|array)", cuerpo, re.M))
+    assert columnas == gold_job.COLUMNAS_CALIDAD
+    assert set(gold_job.LLAVE_CALIDAD) <= set(columnas)
+
+
+def test_paso_calidad_silver_hace_merge_por_corrida(monkeypatch):
+    from src.glue import iceberg
+    from src.quality import calidad_silver
+
+    class Tabla:
+        def select(self, *cols):
+            self.cols = cols
+            return self
+
+    tabla = Tabla()
+    llamado = {}
+    monkeypatch.setattr(calidad_silver, "construir", lambda spark, ruta_control: llamado.update(
+        ruta=ruta_control) or tabla)
+    monkeypatch.setattr(iceberg, "escribir_merge", lambda spark, df, nombre, llaves: llamado.update(
+        df=df, nombre=nombre, llaves=llaves) or nombre)
+
+    class Args:
+        lake_uri = "s3://lago/"
+
+    assert gold_job.paso_calidad_silver(object(), Args()) == "calidad_silver"
+    assert llamado["ruta"] == "s3://lago/silver/_control"
+    assert tabla.cols == gold_job.COLUMNAS_CALIDAD
+    assert llamado["llaves"] == ("tabla", "fuente", "generado_utc")

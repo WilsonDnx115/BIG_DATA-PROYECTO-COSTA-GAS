@@ -181,3 +181,12 @@ metadatos**.
 Una entrega se procesa con una corrida `evento` en clase STANDARD. La corrida exitosa de hoy
 (`jr_d0cb20ab…c502`) usó 507 DPU-s: **US$ 0.061967 por entrega**. Lambda, S3 y Athena de esa
 entrega están en la capa gratuita o por debajo de un centavo.
+
+### Calidad de Silver en Gold (29/11/2026, tarde)
+
+`evento` FLEX `jr_fb1e4d216f81bba0fb8da9704812de08515efb0b2181a61971435ad30a7cd5dd`: SUCCEEDED en
+287 s, 574 DPU-s, **US$ 0.046239**. Primera corrida con `paso_calidad_silver`: `gold.calidad_silver`
+pasó de 0 filas a 26 controles de 10 tablas Silver (consulta en Athena: `SELECT tabla, count(*),
+bool_and(cumple) FROM calidad_silver GROUP BY tabla`). Incumplen sus metas `gastos`, `unidades`,
+`ventas_unidad_mes` y `pedidos_proveedor`. Historial de Glue: 39 corridas, US$ 1.676847 por
+metadatos.

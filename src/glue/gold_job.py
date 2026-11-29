@@ -349,6 +349,30 @@ def paso_fact_serie(spark, unidad_mes, ventas_detalle, lake_uri: str) -> str:
             print(f"[fact_serie] no se pudo borrar el staging {stage_uri}: {type(exc).__name__}")
 
 
+# Columnas de gold.calidad_silver en el orden del DDL (sql/athena/ddl/gold_calidad_silver.sql).
+COLUMNAS_CALIDAD = ("tabla", "fuente", "familia", "generado_utc", "estado", "filas_leidas",
+                    "filas_efectivas", "filas_salida", "filas_con_llave_repetida",
+                    "columnas_declaradas", "completitud", "unicidad", "filas_descartadas",
+                    "filas_corregidas", "placa_valida", "kg_con_placa_valida", "kg_positivo",
+                    "scop_presente", "fecha_valida", "documento_presente", "mes_reconocido",
+                    "entidad_id_presente", "metas_incumplidas", "cumple")
+LLAVE_CALIDAD = ("tabla", "fuente", "generado_utc")
+
+
+def paso_calidad_silver(spark, args) -> str:
+    """Escribe en gold.calidad_silver el control de cada corrida de Silver.
+
+    El job ya calculaba esta calidad para bloquear el KPI 4, pero no la guardaba: la tabla
+    quedó vacía y el panel de calidad del tablero mostraba «sin control» (29/11/2026).
+    """
+    from src.glue import iceberg  # noqa: PLC0415
+    from src.quality import calidad_silver  # noqa: PLC0415
+
+    ruta_control = f"{args.lake_uri.rstrip('/')}/silver/_control"
+    df = calidad_silver.construir(spark, ruta_control=ruta_control).select(*COLUMNAS_CALIDAD)
+    return iceberg.escribir_merge(spark, df, "calidad_silver", LLAVE_CALIDAD)
+
+
 def estado_calidad_kpi4(spark, args) -> dict:
     """Estado de calidad de las fuentes de KPI 4, a partir de silver/_control/."""
     from src.quality import calidad_silver  # noqa: PLC0415
@@ -701,6 +725,7 @@ def modo_evento(spark, args) -> dict:
     unidades = leer_silver(spark, "unidades")
     unidad_mes_base = hecho_unidad_mes.construir(ventas, gastos, unidades)
     entradas = entradas_de_senales(spark, args)
+    resumen["escrito"].append(paso_calidad_silver(spark, args))
     calidad_kpi4 = estado_calidad_kpi4(spark, args)
     if calidad_kpi4["publicable"]:
         unidad_mes_puntuado = senales_spark.kpi4(unidad_mes_base)
