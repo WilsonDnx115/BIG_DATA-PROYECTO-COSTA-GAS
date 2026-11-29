@@ -84,3 +84,14 @@ def test_retador_sin_mejor_precision_no_se_promueve(lago):
 def test_las_rutas_salen_de_rutas_py(lago):
     assert registro.ruta_base() == rutas.ruta("gold", "_modelos", "s12")
     assert registro.ruta_vigente().endswith("gold/_modelos/s12/vigente.json")
+
+
+def test_las_rutas_del_modelo_respetan_lake_uri_del_job():
+    base = registro.ruta_base(lake_uri="s3://lago-pruebas")
+    assert base == "s3://lago-pruebas/gold/_modelos/s12"
+    assert registro.ruta_corrida("2026-11-29", base=base) == (
+        "s3://lago-pruebas/gold/_modelos/s12/corrida=2026-11-29"
+    )
+    assert registro.ruta_vigente(base=base) == (
+        "s3://lago-pruebas/gold/_modelos/s12/vigente.json"
+    )

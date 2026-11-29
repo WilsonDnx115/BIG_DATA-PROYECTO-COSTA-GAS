@@ -25,16 +25,17 @@ MODELO = "s12"
 VIGENTE = "vigente.json"
 
 
-def ruta_base(modelo: str = MODELO) -> str:
-    return rutas.ruta("gold", "_modelos", modelo)
+def ruta_base(modelo: str = MODELO, lake_uri: str | None = None) -> str:
+    """Devuelve la raiz del modelo en el lago indicado por el job."""
+    return rutas.ruta("gold", "_modelos", modelo, lake_uri=lake_uri)
 
 
-def ruta_corrida(fecha: str, modelo: str = MODELO) -> str:
-    return f"{ruta_base(modelo)}/corrida={fecha}"
+def ruta_corrida(fecha: str, modelo: str = MODELO, base: str | None = None) -> str:
+    return f"{base or ruta_base(modelo)}/corrida={fecha}"
 
 
-def ruta_vigente(modelo: str = MODELO) -> str:
-    return f"{ruta_base(modelo)}/{VIGENTE}"
+def ruta_vigente(modelo: str = MODELO, base: str | None = None) -> str:
+    return f"{base or ruta_base(modelo)}/{VIGENTE}"
 
 
 def _leer_json(ruta: str) -> dict | None:

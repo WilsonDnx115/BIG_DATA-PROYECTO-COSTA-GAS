@@ -719,8 +719,9 @@ def modo_entrenar(spark, args) -> dict:
 
     resumen = _pendiente("entrenar")
     corte = dt.date.today().isoformat()
+    base_modelo = registro.ruta_base(lake_uri=args.lake_uri)
     facturas = tabla_de_modelado(spark, args, corte)
-    r = entrenamiento.entrenar_y_registrar(facturas, corte)
+    r = entrenamiento.entrenar_y_registrar(facturas, corte, base=base_modelo)
     resumen.update({"estado": r["estado"], "promovido": r["promovido"]})
     if r.get("ficha"):
         resumen["escrito"].append(r["ficha"]["ruta"])
@@ -739,14 +740,17 @@ def modo_entrenar(spark, args) -> dict:
         if r.get("promovido"):
             ficha = r["ficha"]
             ficha["metricas"]["usa_regla"] = evaluacion["usa_regla"]
-            lake_io.escribir_json(ficha["metricas"], f"{registro.ruta_corrida(corte)}/metricas.json")
-            lake_io.escribir_json(ficha, registro.ruta_vigente())
+            lake_io.escribir_json(
+                ficha["metricas"],
+                f"{registro.ruta_corrida(corte, base=base_modelo)}/metricas.json",
+            )
+            lake_io.escribir_json(ficha, registro.ruta_vigente(base=base_modelo))
         resumen["usa_regla"] = evaluacion["usa_regla"]
     else:
         evaluacion = {"estado": r["estado"], "motivo": "no hay entrenamiento evaluable al corte",
                       "usa_regla": True}
         resumen["usa_regla"] = True
-    evidencia = f"{registro.ruta_corrida(corte)}/evaluacion.json"
+    evidencia = f"{registro.ruta_corrida(corte, base=base_modelo)}/evaluacion.json"
     lake_io.escribir_json(evaluacion, evidencia)
     resumen["escrito"].append(evidencia)
     return resumen

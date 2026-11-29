@@ -4,7 +4,7 @@
 
 Fuente: `aws glue get-job-runs`, región `us-east-2`. El subtotal inicial del plan tenía diez
 corridas `evento`; AWS muestra además dos ejecuciones exitosas anteriores a P1 que no figuraban
-en ese subtotal, y la corrida P3 de esta sesión. En total: 13 corridas observadas, 8 fallidas y 5
+en ese subtotal, y las corridas P3 y P4 de esta sesión. En total: 14 corridas observadas, 9 fallidas y 5
 exitosas. Las tarifas del plan son US$ 0.44 por DPU-hora en STANDARD y US$ 0.29 por DPU-hora en
 FLEX.
 
@@ -25,16 +25,17 @@ Fórmula: `DPUSeconds × tarifa por DPU-hora / 3 600`.
 | 2026-11-28 19:00:42 | `jr_393161d24d438c8b82df6923271cd27eb9997d98dad8ab7f681068034db0969d` | evento | STANDARD | SUCCEEDED | 508 | 0.44 | 0.062089 |
 | 2026-11-28 19:16:37 | `jr_5b9ac1a03fd372b1d5354e56f9941b07438be9d5285054d40e7d343958c84157` | evento | STANDARD | SUCCEEDED | 462 | 0.44 | 0.056467 |
 | 2026-11-28 21:44:48 | `jr_d9afdc3e644d8692a24aef7f0abc20ff1bf2140bef9a6bc2a4087ab4bdffd0ea` | evento | STANDARD | SUCCEEDED | 523 | 0.44 | 0.063922 |
+| 2026-11-28 22:13:20 | `jr_340008c6e088358dda48ba3beec659f5ca12a33284dafc699c79ca93d15eddfa` | entrenar | FLEX | FAILED | 180 | 0.29 | 0.014500 |
 
 | Clase | DPUSeconds | Costo (US$) |
 |---|---:|---:|
 | STANDARD | 3 023 | 0.369478 |
-| FLEX | 1 456 | 0.117289 |
-| **Glue total medido** | **4 479** | **0.486767** |
+| FLEX | 1 636 | 0.131789 |
+| **Glue total medido** | **4 659** | **0.501267** |
 
 El subtotal previo de diez corridas fue US$ 0.304289. Las dos ejecuciones observadas antes de P1
 aportaron 970 DPUSeconds y US$ 0.118556; P3 aportó 523 DPUSeconds y US$ 0.063922. El total
-redondeado a tres decimales es **US$ 0.487**. La suma aplica la tarifa correspondiente a cada clase.
+redondeado a tres decimales es **US$ 0.501**. La suma aplica la tarifa correspondiente a cada clase.
 
 ## Costos fuera de Glue
 
@@ -54,18 +55,18 @@ redondeado a tres decimales es **US$ 0.487**. La suma aplica la tarifa correspon
 - Las corridas A4–A9 generan los importes individuales que se agregan aquí junto con el costo total
   de Cost Explorer, el costo de operación por entrega y el costo total de desarrollo/pruebas.
 
-## Cierre del plan P1–P3
+## Estado medido del plan P1–P4
 
 | Medida | Resultado | Base |
 |---|---:|---|
-| Corridas Glue lanzadas en esta sesión | 1 | P3, modo `evento`, STANDARD, `SUCCEEDED`. |
-| DPUSeconds nuevos de Glue | 523 | `get-job-run` para `jr_d9afdc3e644d8692a24aef7f0abc20ff1bf2140bef9a6bc2a4087ab4bdffd0ea`. |
-| Costo nuevo de Glue | US$ 0.063922 | 523 × 0.44 / 3 600. |
+| Corridas Glue lanzadas en esta sesión | 2 | P3 `evento` STANDARD `SUCCEEDED`; P4 `entrenar` FLEX `FAILED`. |
+| DPUSeconds nuevos de Glue | 703 | P3: 523; P4: 180. |
+| Costo nuevo de Glue | US$ 0.078422 | 523 × 0.44 / 3 600 + 180 × 0.29 / 3 600. |
 | Athena P3 | 7 consultas; 87 006 bytes | Seis consultas escanearon datos; una sobre `calidad_silver` devolvió 0 bytes. |
 | Costo calculado Athena P3 | US$ 0.000300 | Seis mínimos de 10 MB × US$ 5/TB. No es una línea de facturación de Cost Explorer. |
-| Costo nuevo cuantificado P1–P3 | US$ 0.064222 | Glue P3 + Athena P3. No incluye importes no aislados de CloudFront/S3/Lambda del despliegue. |
-| Glue acumulado observado | US$ 0.486767; 4 479 DPUSeconds | 13 corridas observadas; incluye dos corridas exitosas que AWS mostraba y el subtotal de diez del plan. |
-| Desarrollo/pruebas cuantificado | US$ 0.487367 | Glue acumulado + Athena previo detallado (US$ 0.000300) + Athena P3 (US$ 0.000300). |
+| Costo nuevo cuantificado P1–P4 | US$ 0.078722 | Glue P3 y P4 + Athena P3. No incluye importes no aislados de CloudFront/S3/Lambda del despliegue. |
+| Glue acumulado observado | US$ 0.501267; 4 659 DPUSeconds | 14 corridas observadas; incluye dos corridas exitosas que AWS mostraba y el subtotal de diez del plan. |
+| Desarrollo/pruebas cuantificado | US$ 0.501867 | Glue acumulado + Athena previo detallado (US$ 0.000300) + Athena P3 (US$ 0.000300). |
 | Costo total por entrega | no cubierto | El costo medido del job P3 es US$ 0.063922; el total de Lambda y S3 no se aisló con Cost Explorer. |
 
 El resumen del plan cifra Athena previo en US$ 0.000250; el detalle existente en este archivo incluye
