@@ -14,6 +14,10 @@
 | FLEX | — | 5 796 | 0.29 | 0.466900 |
 | **Total Glue** | **29** | **11 975** | — | **1.222111** |
 
+**Actualizacion de la misma tarde:** tras tres corridas mas —un `entrenar` en TIMEOUT, el
+`entrenar` que por fin termino y la repeticion de `operacion`— el total son **32 corridas y
+US$ 1.4440**, un 44 % sobre el tope.
+
 **El tope del proyecto es US$ 1.00.** Se supero en **US$ 0.222**, un 22 % por encima.
 
 ## De donde salio
@@ -45,10 +49,9 @@ No hubo una decision de gastar de mas: hubo trece decisiones pequenas sin un tot
 
 1. **Ninguna corrida nueva de Glue sin acuerdo del equipo.** Cada `evento` cuesta ~US$ 0.06 y
    cada `entrenar` fallido hasta US$ 0.14.
-2. **`fact_operacion` quedo obsoleta**: su tramo de facturas se calculo con las 1 796 alertas
-   S12 historicas y hoy son 99
-   ([s12_alertas_duplicadas.md](s12_alertas_duplicadas.md)). Repetirla cuesta ~US$ 0.03, **y esa
-   decision ya no es de una persona**.
+2. **`fact_operacion` se repitio** el 29/11 con las 99 alertas S12 ya corregidas
+   (`jr_0defa5b9…`, FLEX, 346 DPUSeconds, US$ 0.027872): el tramo de facturas ya no arrastra las
+   1 796 historicas ([gold_operacion_corrida.md](gold_operacion_corrida.md)).
 3. **Se declara en el informe.** La restriccion de costo era parte del diseno, y decir que se
    cumplio seria falso. Lo que corresponde es esta cifra, su causa y lo que se aprendio.
 

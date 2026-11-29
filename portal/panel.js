@@ -182,6 +182,72 @@
       });
   }
 
+  // --- 2b · modelo S12 del último entrenamiento (W13) ------------------------------------
+
+  /**
+   * Lo que midió el último `--modo entrenar`, no un conteo de filas.
+   *
+   * La regla que manda aquí: **que un modelo se entrene no significa que se use**. Si el RF no
+   * supera a la regla S2+S6 no se promueve y el detector sigue con la regla. La tarjeta dice
+   * eso primero, antes que cualquier número, para que nadie lea las métricas de un modelo
+   * descartado como si estuviera en producción.
+   *
+   * Las cifras son las de la evaluación **hacia adelante** (`matriz_acumulada`): la del
+   * entrenamiento mide sobre lo que el modelo ya vio y siempre sale mejor de lo que es.
+   */
+  function pct(valor) {
+    return (valor === null || valor === undefined) ? "sin dato"
+      : (Number(valor) * 100).toFixed(1).replace(".", ",") + " %";
+  }
+
+  function pintarModelo(datos) {
+    var caja = $("lista-modelo");
+    var estado = $("modelo-estado");
+    var nota = $("modelo-nota");
+    if (!caja) { return; }
+    caja.textContent = "";
+
+    if (!datos || datos.estado === "sin_entrenamiento") {
+      texto(estado, datos && datos.motivo ? datos.motivo : "todavía no hay ningún entrenamiento");
+      texto(nota, "");
+      return;
+    }
+
+    var vigente = datos.promovido === true;
+    texto(estado, "Corrida " + (datos.corrida || "—") + " · "
+      + (vigente ? "promovido: el detector usa el modelo"
+                 : "no promovido: el detector sigue con la regla S2+S6"));
+
+    caja.appendChild(tarjetaKpi("Precisión", pct(datos.precision),
+      "sobre la ventana " + ((datos.ventana && datos.ventana.inicio) || "—")
+      + " a " + ((datos.ventana && datos.ventana.fin) || "—")));
+    caja.appendChild(tarjetaKpi("Recuperación", pct(datos.recall),
+      datos.meses_evaluados ? datos.meses_evaluados + " meses evaluados" : ""));
+    caja.appendChild(tarjetaKpi("PR-AUC", datos.pr_auc === null || datos.pr_auc === undefined
+      ? "sin dato" : Number(datos.pr_auc).toFixed(3).replace(".", ","),
+      "ponderada por mes"));
+    caja.appendChild(tarjetaKpi("Aciertos y falsos",
+      (datos.tp === null || datos.tp === undefined) ? "sin dato" : datos.tp + " / " + datos.fp,
+      "verdaderos positivos / falsos positivos"));
+    caja.appendChild(tarjetaKpi("Entrenamiento",
+      (datos.n_entrenamiento || "sin dato") + "",
+      datos.n_validacion ? datos.n_validacion + " de validación" : ""));
+
+    texto(nota, datos.motivo_usa_regla
+      ? "Motivo: " + datos.motivo_usa_regla
+        + ". Una alerta del modelo no es un robo confirmado."
+      : "Una alerta del modelo no es un robo confirmado.");
+  }
+
+  function refrescarModelo() {
+    if (!window.Portal.conectado()) { return Promise.resolve(); }
+    return pedir("estado", {})
+      .then(function (d) { pintarModelo(d && d.modelo_s12); })
+      .catch(function (err) {
+        texto($("modelo-estado"), "no se pudo leer: " + err.message);
+      });
+  }
+
   // --- 3 · resumen de KPI (B13) ----------------------------------------------------------
 
   var KPIS = [
@@ -250,6 +316,7 @@
     detenerRefresco();
     refrescarEstado();
     refrescarKpis();
+    refrescarModelo();
     temporizador = setInterval(function () {
       // Con la pestaña oculta no se consulta: cada llamada a `kpis` es una consulta de Athena.
       if (visible() && window.Portal.conectado()) { refrescarEstado(); }
@@ -277,6 +344,7 @@
   window.PortalPanel = {
     refrescarEstado: refrescarEstado,
     refrescarKpis: refrescarKpis,
+    refrescarModelo: refrescarModelo,
     resumirKpi: resumirKpi,
     ultimaFecha: ultimaFecha
   };
