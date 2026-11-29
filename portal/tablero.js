@@ -297,13 +297,17 @@
     return g;
   }
 
-  /** El semáforo se pinta con su propio color; lo demás, con el color de su posición. */
-  function claseBarra(punto, i, semantico) {
+  /**
+   * Color de una barra. El semáforo se pinta con su propio color, porque ahí el color **es** el
+   * dato. En los demás gráficos de barras todas van del mismo color: el eje ya dice de qué es
+   * cada una, y pintarlas distinto haría creer que el color significa algo.
+   */
+  function claseBarra(punto, i, semantico) {   // eslint-disable-line no-unused-vars
     var nombre = String(punto.etiqueta).toLowerCase();
     if (semantico && ["rojo", "ambar", "verde"].indexOf(nombre) >= 0) {
       return "grafico__barra grafico__barra--" + nombre;
     }
-    return "grafico__barra grafico__serie--" + (i % 5 + 1);
+    return "grafico__barra grafico__serie--1";
   }
 
   function dibujarBarras(puntos, formato, semantico) {

@@ -1,6 +1,6 @@
 # El 403 del portal, medido otra vez con el OAC ya desplegado
 
-- **Fecha:** 2026-11-29
+- **Fecha:** 2026-11-28, por la noche (las horas de AWS van en UTC, donde ya es el 29)
 - **Autor:** Wilson Mirano Ríos
 - **Qué es:** una **medición desde fuera**, con `curl`, contra el portal publicado. No es una
   prueba de código: el 403 lo emite Lambda antes de ejecutar la función, así que no aparece en
@@ -22,7 +22,8 @@ distintas, y que el diseño del ADR 0032 estaba incompleto, no equivocado.
 
 ## Lo medido
 
-Todo contra `https://d1zqoo9nh9fg5e.cloudfront.net` (salida `PortalUrl` de la pila).
+Todo contra `https://d1zqoo9nh9fg5e.cloudfront.net` (salida `PortalUrl` de la pila), el
+28/11/2026 por la noche.
 
 | # | Petición | Código | Qué respondió |
 |---|---|---|---|

@@ -138,7 +138,7 @@ def test_el_token_viaja_en_su_propia_cabecera():
     assert 'Authorization: "Bearer " + token' in app
 
 
-# --- lo medido el 29/11/2026 contra el portal desplegado ----------------------------------
+# --- lo medido el 28/11/2026 contra el portal desplegado ----------------------------------
 # Con el OAC puesto, el 403 dejo de ser uno y paso a ser dos causas distintas, las dos
 # reproducidas con curl (docs/evidencias/portal_403_medido_tras_el_oac.md):
 #   1. sin cuerpo -> «requires both the lambda:InvokeFunctionUrl and lambda:InvokeFunction»

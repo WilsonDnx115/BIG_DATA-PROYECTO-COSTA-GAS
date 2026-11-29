@@ -212,7 +212,7 @@
    *
    * CloudFront firma cada peticion al origen con SigV4 (OAC, ADR 0032) pero **no calcula el
    * hash del cuerpo**: lo toma de esta cabecera. Sin ella, un POST con cuerpo llega a Lambda
-   * con una firma que no cuadra y responde 403 InvalidSignatureException, medido el 29/11/2026
+   * con una firma que no cuadra y responde 403 InvalidSignatureException, medido el 28/11/2026
    * (docs/evidencias/portal_403_medido_tras_el_oac.md). Un GET no necesita nada.
    */
   function hashDelCuerpo(cuerpo) {

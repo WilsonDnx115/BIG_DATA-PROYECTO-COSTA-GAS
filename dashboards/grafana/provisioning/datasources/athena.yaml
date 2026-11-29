@@ -1,0 +1,23 @@
+# Origen de datos de Athena para una instancia de Grafana que se aprovisiona por archivo
+# (Grafana local o en contenedor). En Grafana Cloud esto no aplica: ahí lo crea el titular
+# desde la interfaz, como dice el README.
+#
+# **Sin secretos.** Las claves se leen del entorno del proceso de Grafana; este archivo no
+# lleva ninguna y no debe llevarla nunca (CLAUDE.md: la clave de `svc-dashboard` solo vive
+# en Grafana).
+apiVersion: 1
+
+datasources:
+  - name: Athena costagas
+    uid: costagas-athena
+    type: grafana-athena-datasource
+    isDefault: true
+    jsonData:
+      authType: keys
+      defaultRegion: us-east-2          # ADR 0011
+      catalog: AwsDataCatalog
+      database: costagas_gold
+      workgroup: costagas-wg            # su ubicación de resultados ya está fijada en AWS
+    secureJsonData:
+      accessKey: ${COSTAGAS_GRAFANA_ACCESS_KEY}
+      secretKey: ${COSTAGAS_GRAFANA_SECRET_KEY}

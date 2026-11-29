@@ -1304,7 +1304,7 @@ Resources:
       FunctionUrlAuthType: AWS_IAM
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
-  # Medido el 29/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
   # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
   # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
   PermisoInvocarPortalFirmar:
@@ -1324,7 +1324,7 @@ Resources:
       FunctionUrlAuthType: AWS_IAM
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
-  # Medido el 29/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
   # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
   # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
   PermisoInvocarPortalEstado:
@@ -1344,7 +1344,7 @@ Resources:
       FunctionUrlAuthType: AWS_IAM
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
-  # Medido el 29/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
   # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
   # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
   PermisoInvocarPortalKpis:
@@ -1364,7 +1364,7 @@ Resources:
       FunctionUrlAuthType: AWS_IAM
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
-  # Medido el 29/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
   # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
   # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
   PermisoInvocarPortalRevision:
