@@ -548,7 +548,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 *Anghelo · calidad y documentación*
 
 - [x] **A20** · docs: tecnicas de ingenieria con archivo y linea
-- [ ] **A21** · docs(evidencias): plan de pruebas del sistema ejecutado — espera la carga inicial a S3 (W09); el estado de los contratos con sus filas efectivas ya esta en contracts/README.md, medido en local
+- [x] **A21** · docs(evidencias): estado, fecha de verificación y evidencia por fila de la Tabla 2.9; las pruebas no ejecutadas conservan su bloqueo y responsable
 - [x] **A22** · docs: diccionario de datos de Gold
 
 *Bruno · coordinación*
