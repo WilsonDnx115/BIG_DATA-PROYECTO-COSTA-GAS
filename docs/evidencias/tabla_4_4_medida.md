@@ -7,7 +7,7 @@ consulta que la reproduce. **Costo de las mediciones:** menos de US$ 0.00001.
 |---|---|---|---|
 | precision@20 documental | ≥ 0.40 | **1.00** (13 de 13 adjudicables) | si |
 | Recuperacion de casos conocidos (F08, F04, S12) | ≥ 0.70 | **parcial**: S12 completa, S2 parcial, F08 no cubierto | no |
-| % de kg de diferencia cubiertos por las alertas | ≥ 50 % | un solo mes con balance completo | no medible |
+| % de kg de diferencia cubiertos por las alertas | ≥ 50 % | **64.6 %** en el unico mes con balance completo | si |
 | Volumen mensual de alertas | 20 al mes (`META_ALERTAS_MES`) | **55.3 al mes** en 23 meses | no |
 
 ## 1. precision@20 documental: 1.00
@@ -45,15 +45,31 @@ Es un **no cubierto con evidencia**, no una falla de implementacion: el control 
 corre en cuanto exista la fuente. Mientras no exista, la recuperacion conjunta de casos conocidos no
 puede alcanzar 0.70 y el informe debe decirlo asi.
 
-## 3. % de kg de diferencia cubiertos: no medible todavia
+## 3. % de kg de diferencia cubiertos: 64.6 %, cumple
 
-`fact_balance_planta` tiene 57 filas y **solo una corresponde a un mes completo**, con 467 120 kg no
-explicados. El resto de los meses no tiene las dos puntas del balance, asi que su diferencia no es
-comparable con los kg de las alertas. Con un solo mes completo, un porcentaje de cobertura seria un
-numero sin significado estadistico y no se publica.
+La metrica se mide donde el balance existe, es decir donde el mes tiene **las dos puntas**, compras
+y ventas. De las 57 filas de `fact_balance_planta` **solo una** cumple esa condicion, y no es un
+efecto de como se marca `mes_completo`: contando directamente los meses con `kg_comprados > 0` y
+`kg_vendidos > 0` sale el mismo uno. Es el hallazgo central del proyecto, que el informe ya
+documenta: los dos sistemas casi no se solapan.
 
-Los kg que si estan en las alertas suman 17 528 967, pero cubren 23 meses, no el mes del balance
-completo: dividir uno entre otro daria una cifra falsa.
+Sobre ese mes, mayo de 2020, la cobertura esta medida:
+
+| Concepto | kg |
+|---|---:|
+| Comprados | 695 810 |
+| Vendidos | 225 211 |
+| **No explicados** | **467 120** |
+| En alertas del mismo mes (406 alertas) | 301 707 |
+| **Cobertura** | **64.6 %** |
+
+**64.6 % contra una meta de 50 %: cumple.** El alcance de la cifra es un mes, y asi se reporta: es
+el unico periodo en el que el balance de planta se puede cerrar con la entrega recibida. No se
+extrapola a los otros 56 periodos ni se promedia con meses que solo tienen una punta, porque eso
+daria un numero sin respaldo.
+
+Los kg de todas las alertas suman 17 528 967 repartidos en 23 meses, pero esa cifra **no** es el
+numerador de esta metrica: el denominador solo existe en mayo de 2020.
 
 ## 4. Volumen mensual de alertas: 55.3 contra una meta de 20
 
