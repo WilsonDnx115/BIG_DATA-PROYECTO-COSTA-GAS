@@ -52,7 +52,7 @@
       {
         "name": "anio",
         "label": "Año",
-        "description": "Años presentes en dim_tiempo. Por defecto, el más reciente.",
+        "description": "Años con datos en Gold (alertas, KPI 2 y KPI 5). Por defecto, el más reciente.",
         "type": "query",
         "datasource": {
           "type": "grafana-athena-datasource",
@@ -61,7 +61,7 @@
         "query": {
           "refId": "anio",
           "format": 1,
-          "rawSQL": "SELECT DISTINCT anio FROM costagas_gold.dim_tiempo WHERE anio IS NOT NULL ORDER BY anio DESC",
+          "rawSQL": "SELECT DISTINCT anio FROM (SELECT anio FROM costagas_gold.fact_alerta UNION ALL SELECT anio FROM costagas_gold.v_kpi_2 UNION ALL SELECT anio FROM costagas_gold.v_kpi_5) WHERE anio IS NOT NULL ORDER BY anio DESC",
           "connectionArgs": {
             "region": "__default",
             "catalog": "__default",
@@ -69,7 +69,7 @@
             "resultReuseEnabled": false
           }
         },
-        "definition": "SELECT DISTINCT anio FROM costagas_gold.dim_tiempo",
+        "definition": "Años con datos en Gold (alertas, KPI 2 y KPI 5)",
         "refresh": 1,
         "sort": 4,
         "hide": 0,
@@ -82,7 +82,7 @@
       {
         "name": "mes",
         "label": "Mes",
-        "description": "Meses del año elegido en dim_tiempo. Por defecto, el más reciente.",
+        "description": "Meses con datos en Gold del año elegido. Por defecto, el más reciente.",
         "type": "query",
         "datasource": {
           "type": "grafana-athena-datasource",
@@ -91,7 +91,7 @@
         "query": {
           "refId": "mes",
           "format": 1,
-          "rawSQL": "SELECT DISTINCT mes FROM costagas_gold.dim_tiempo WHERE anio = ${anio} AND mes IS NOT NULL ORDER BY mes DESC",
+          "rawSQL": "SELECT DISTINCT mes FROM (SELECT anio, mes FROM costagas_gold.fact_alerta UNION ALL SELECT anio, mes FROM costagas_gold.v_kpi_2 UNION ALL SELECT anio, mes FROM costagas_gold.v_kpi_5) WHERE anio = ${anio} AND mes IS NOT NULL ORDER BY mes DESC",
           "connectionArgs": {
             "region": "__default",
             "catalog": "__default",
@@ -99,7 +99,7 @@
             "resultReuseEnabled": false
           }
         },
-        "definition": "SELECT DISTINCT mes FROM costagas_gold.dim_tiempo WHERE anio = ${anio}",
+        "definition": "Meses con datos en Gold del año elegido",
         "refresh": 1,
         "sort": 4,
         "hide": 0,

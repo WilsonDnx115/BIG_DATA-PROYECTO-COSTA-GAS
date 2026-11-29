@@ -14,6 +14,8 @@ WITH balance AS (
      WHERE anio BETWEEN ${anio} - 1 AND ${anio}
        AND anio * 12 + mes BETWEEN ${anio} * 12 + ${mes} - 11 AND ${anio} * 12 + ${mes}
        AND ('__all' IN (${producto:sqlstring}) OR producto IN (${producto:sqlstring}))
+       -- Solo meses con compras y ventas medidas: un mes sin ventas no es 100 % de diferencia
+       AND mes_completo
      GROUP BY anio, mes
 ),
 valor AS (
