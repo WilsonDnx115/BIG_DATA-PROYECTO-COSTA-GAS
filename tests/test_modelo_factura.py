@@ -102,3 +102,19 @@ def test_sirve_al_clasificador_y_a_la_vista_del_kpi3(sp):
     assert necesarias <= set(t.columns)
     entrenamiento = mllib.conjunto_de_entrenamiento(t)
     assert entrenamiento.count() == 4                                     # maduras y con etiqueta
+
+
+def test_fuera_de_la_ventana_s12_no_entra_como_anomalia(sp):
+    """Una factura del piloto 2020 sin pareja en tesorería es falta de cobertura, no anomalía."""
+    lg = pd.concat([logistica(), pd.DataFrame([
+        ("PETROPERU", "F009", "5", "555", "2020-05-04", 9_000.0, 5_400.0, 3.40, "ABC123"),
+        ("SOLGAS", "F002", "40", "404", "2023-08-01", 7_000.0, 4_200.0, 3.70, "XYZ789"),
+    ], columns=logistica().columns)], ignore_index=True)
+    lg["fecha_factura"] = _fechas(lg["fecha_factura"])
+    compras = senales_spark.normalizar_compras(sp(lg))
+    con = {r["factura_id"] for r in modelo_factura.construir(compras, sp(tesoreria()), "2023-12-31").take(100)}
+    assert "PETROPERU|F009|5" not in con and "SOLGAS|F002|40" not in con
+    assert "PETROPERU|F001|3" in con                                     # dentro de la ventana sigue
+    sin = {r["factura_id"]: r["clase_s12"] for r in modelo_factura.construir(
+        compras, sp(tesoreria()), "2023-12-31", aplicar_ventana=False).take(100)}
+    assert sin["PETROPERU|F009|5"] == "solo_logistica"
