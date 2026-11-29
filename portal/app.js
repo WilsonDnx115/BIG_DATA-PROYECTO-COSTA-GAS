@@ -199,6 +199,33 @@
 
   // --- llamadas a las funciones del portal ---------------------------------------------
 
+  var CABECERA_HASH = "x-amz-content-sha256";
+
+  function aHex(bytes) {
+    return Array.prototype.map.call(new Uint8Array(bytes), function (b) {
+      return ("0" + b.toString(16)).slice(-2);
+    }).join("");
+  }
+
+  /**
+   * SHA-256 del cuerpo, en hexadecimal, o `null` si no hay cuerpo.
+   *
+   * CloudFront firma cada peticion al origen con SigV4 (OAC, ADR 0032) pero **no calcula el
+   * hash del cuerpo**: lo toma de esta cabecera. Sin ella, un POST con cuerpo llega a Lambda
+   * con una firma que no cuadra y responde 403 InvalidSignatureException, medido el 29/11/2026
+   * (docs/evidencias/portal_403_medido_tras_el_oac.md). Un GET no necesita nada.
+   */
+  function hashDelCuerpo(cuerpo) {
+    if (typeof cuerpo !== "string" || !cuerpo) { return Promise.resolve(null); }
+    if (!window.crypto || !window.crypto.subtle) {
+      // Solo pasa fuera de HTTPS; el portal siempre va por HTTPS.
+      return Promise.reject(new Error("este navegador no puede firmar la peticion"));
+    }
+    return window.crypto.subtle
+      .digest("SHA-256", new TextEncoder().encode(cuerpo))
+      .then(aHex);
+  }
+
   /**
    * Llama a una función del portal (firmar, estado, kpis o revision) con el token.
    * `ruta` se agrega a la URL de la función (por ejemplo "?semana=48"); `opciones` son las de fetch.
@@ -219,7 +246,10 @@
       });
       o.credentials = "omit";
       o.cache = "no-store";
-      return fetch(url, o);
+      return hashDelCuerpo(o.body).then(function (hash) {
+        if (hash) { o.headers[CABECERA_HASH] = hash; }
+        return fetch(url, o);
+      });
     }
 
     return tokenVigente()
