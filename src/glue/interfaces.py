@@ -31,7 +31,6 @@ DISPONIBLES = ("compras", "unidades", "tc", "produccion")
 # solapan, asi que una fecha puede venir en dos archivos con el mismo valor; se
 # colapsa por fecha para respetar el grano que exige el contrato.
 ESQUEMA_BCRP = "periods array<struct<name:string, values:array<string>>>"
-FORMATO_FECHA_BCRP = "dd.MMM.yy"
 
 
 def columnas(nombre: str) -> list[str]:
@@ -90,7 +89,7 @@ def tipo_cambio(spark, lake_uri: str | None = None):
     crudo = (spark.read.option("multiLine", "true").schema(ESQUEMA_BCRP)
              .json(f"{externos_job.ruta_fuente('bcrp', lake_uri)}/*/*.json"))
     return (crudo.select(F.explode("periods").alias("p"))
-            .select(F.to_date("p.name", FORMATO_FECHA_BCRP).alias("fecha"),
+            .select(externos_job.fecha_bcrp("p.name").alias("fecha"),
                     F.col("p.values")[0].cast("double").alias("tc_oficial"))
             .filter(F.col("fecha").isNotNull() & F.col("tc_oficial").isNotNull())
             .groupBy("fecha")

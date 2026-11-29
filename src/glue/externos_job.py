@@ -304,6 +304,30 @@ def precios_mes(spark, lake_uri: str | None = None):
                  F.countDistinct("registro.establecimiento").alias("n_establecimientos")))
 
 
+# El BCRP publica la fecha como «03.Ene.22», con el mes abreviado en castellano (medido en la
+# API el 2026-11-29). El patron «dd.MMM.yy» de Spark solo entiende el ingles y perdia enero,
+# abril, agosto, setiembre y diciembre. Se aceptan las dos formas de cada mes.
+MESES_BCRP = {"ENE": 1, "JAN": 1, "FEB": 2, "MAR": 3, "ABR": 4, "APR": 4, "MAY": 5, "JUN": 6,
+              "JUL": 7, "AGO": 8, "AUG": 8, "SET": 9, "SEP": 9, "OCT": 10, "NOV": 11,
+              "DIC": 12, "DEC": 12}
+
+
+def fecha_bcrp(columna):
+    """«dd.Mmm.yy» del BCRP -> date. Lo que no tiene esa forma queda nulo."""
+    from itertools import chain  # noqa: PLC0415
+
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    patron = r"^(\d{1,2})\.([A-Za-z]{3})\.(\d{2})$"
+    texto = F.trim(F.col(columna) if isinstance(columna, str) else columna)
+    meses = F.create_map(*[F.lit(x) for x in chain(*MESES_BCRP.items())])
+    dia = F.regexp_extract(texto, patron, 1)
+    mes = meses[F.upper(F.regexp_extract(texto, patron, 2))]
+    anio = F.regexp_extract(texto, patron, 3)
+    return F.when(texto.rlike(patron) & mes.isNotNull(),
+                  F.make_date(F.lit(2000) + anio.cast("int"), mes, dia.cast("int")))
+
+
 def tipo_cambio_mes(spark, lake_uri: str | None = None):
     """Tipo de cambio oficial promedio por mes, desde el JSON del BCRP."""
     from pyspark.sql import functions as F  # noqa: PLC0415
@@ -313,7 +337,7 @@ def tipo_cambio_mes(spark, lake_uri: str | None = None):
              .json(f"{ruta_fuente('bcrp', lake_uri)}/*/*.json"))
     periodo = F.explode("periods").alias("p")
     return (crudo.select(periodo)
-            .withColumn("fecha", F.to_date("p.name", "dd.MMM.yy"))
+            .withColumn("fecha", fecha_bcrp("p.name"))
             .withColumn("tc", F.col("p.values")[0].cast("double"))
             .filter(F.col("fecha").isNotNull() & F.col("tc").isNotNull())
             .groupBy(F.year("fecha").alias("anio"), F.month("fecha").alias("mes"))
