@@ -23,7 +23,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 DIR = RAIZ / "sql" / "athena" / "vistas"
 
 VISTAS = ("v_alerta", "v_kpi_1", "v_kpi_2", "v_kpi_3", "v_kpi_4", "v_kpi_5", "v_cubo_unidad",
-          "v_semaforo_unidades")
+          "v_semaforo_unidades", "v_revision_ciega")
 
 
 def _columnas_revision() -> list[str]:
@@ -137,6 +137,50 @@ def test_kpi5_sin_pendientes_ni_indicios():
     cuerpo = _sin_comentarios(_sql("v_kpi_5"))
     assert "IN ('confirmada', 'descartada')" in cuerpo
     assert "grado_evidencia <> 'indicio'" in cuerpo
+
+
+def _columnas_expuestas(nombre: str) -> set[str]:
+    """Columnas de la lista SELECT de la vista (el nombre final: alias o columna)."""
+    cuerpo = _sin_comentarios(_sql(nombre))
+    (lista,) = re.findall(r"\bAS\s+SELECT(.*?)\bFROM\b", cuerpo, re.S)
+    salida = set()
+    for expr in re.split(r",(?![^()]*\))", lista):
+        palabras = re.findall(r"\b\w+\b", expr)
+        salida.add(palabras[-1].lower())
+    return salida
+
+
+# Lo que opina el modelo y lo que decidió un revisor anterior (protocolo_ciego.md, 4 y 8).
+OCULTAS_EN_REVISION_CIEGA = ("puntaje", "probabilidad", "grado_evidencia", "estado_revision", "causa",
+                             "nivel_evidencia", "nota", "revisor_hash", "revisado_en")
+
+
+def test_revision_ciega_no_expone_puntaje_ni_revisiones_previas():
+    expuestas = _columnas_expuestas("v_revision_ciega")
+    assert not expuestas & set(OCULTAS_EN_REVISION_CIEGA), expuestas & set(OCULTAS_EN_REVISION_CIEGA)
+    # Ni siquiera se nombran fuera del filtro: el puntaje no aparece en ninguna parte de la vista.
+    cuerpo = _sin_comentarios(_sql("v_revision_ciega"))
+    for columna in ("puntaje", "probabilidad", "grado_evidencia"):
+        assert not re.search(rf"\b{columna}\b", cuerpo), columna
+
+
+def test_revision_ciega_entrega_el_expediente_y_el_orden():
+    expuestas = _columnas_expuestas("v_revision_ciega")
+    expediente = {"id_alerta", "senal", "fecha", "unidad_id", "rol", "factura_id", "codigo_scop", "kg",
+                  "motivo", "fuentes", "anio", "mes"}
+    assert expediente <= expuestas, expediente - expuestas
+    assert {"semana_revision", "orden_aleatorio"} <= expuestas
+    # Todo lo que expone viene de v_alerta o se calcula aquí: nada fuera del contrato de la alerta.
+    base = set(schemas.CONTRATOS["fact_alerta_base"].columnas())
+    assert expuestas - {"semana_revision", "orden_aleatorio"} <= base
+
+
+def test_revision_ciega_solo_pendientes_sin_s8_y_orden_por_semana():
+    cuerpo = _sin_comentarios(_sql("v_revision_ciega"))
+    assert "FROM costagas_gold.v_alerta" in cuerpo
+    assert "estado_revision = 'pendiente'" in cuerpo
+    assert "senal <> 'S8'" in cuerpo                       # no resoluble (catalogo.yaml)
+    assert "xxhash64" in cuerpo and "current_date" in cuerpo
 
 
 def test_semaforo_sigue_la_tabla_4_8i():
