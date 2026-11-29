@@ -119,3 +119,31 @@ def test_el_tablero_no_trae_una_libreria_de_graficos_de_otro_sitio():
     assert externos == ["https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.12"
                         "/dist/amazon-cognito-identity.min.js"]
     assert "integrity=" in PAGINA, "el guion de un CDN va fijado con SRI"
+
+
+# --- Meses no comparables -----------------------------------------------------------------
+def test_los_kpi_de_planta_solo_usan_meses_completos():
+    """Medido el 29/11/2026 en `fact_balance_planta`: 56 de 57 meses no tienen ventas
+    registradas y en ellos `kpi1_neto` sale **0.995 constante**, que es 1 menos la merma
+    supuesta de 0.5 % — no una perdida. El tablero mostraba ese promedio como el indicador
+    principal del proyecto.
+
+    `mes_completo` ya venia en la vista; lo que faltaba era que el panel lo usara.
+    """
+    texto = TABLERO
+    paneles = texto[texto.index("var PANELES"):texto.index("COLUMNAS_ALERTA")]
+
+    for panel in ('id: "kpi1"', 'id: "kpi2"'):
+        bloque = paneles[paneles.index(panel):]
+        bloque = bloque[:bloque.index("{ id:", 1)] if "{ id:" in bloque[1:] else bloque
+        assert 'soloSi: "mes_completo"' in bloque, f"{panel} publica meses sin ventas"
+        assert "porQue:" in bloque, f"{panel} debe decir por que descarta esos meses"
+
+
+def test_un_panel_sin_filas_comparables_dice_cuantas_descarto():
+    """«sin dato» a secas haria pensar que la consulta fallo. El panel dice cuantos meses
+    habia y por que ninguno sirve."""
+    texto = TABLERO
+
+    assert "ninguno de los " in texto and "+ antes +" in texto
+    assert "panel.porQue" in texto

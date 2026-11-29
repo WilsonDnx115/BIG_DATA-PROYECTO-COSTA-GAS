@@ -24,10 +24,16 @@
   var PANELES = [
     { id: "kpi1", vista: "kpi_1", titulo: "KPI 1 · Diferencia no explicada de planta",
       tipo: "linea", campo: "kpi1_neto", formato: "pct", grupo: "producto",
-      nota: "Neto de merma técnica y cambio de stock. `stock_es_supuesto` marca el mes sin inventario medido." },
+      soloSi: "mes_completo", porQue: "un mes sin ventas registradas daría 99.5 %, que es la "
+        + "merma supuesta, no una pérdida medida",
+      nota: "Neto de merma técnica y cambio de stock. Solo meses con compras y ventas "
+        + "registradas (`mes_completo`). `stock_es_supuesto` marca el mes sin inventario medido." },
     { id: "kpi2", vista: "kpi_2", titulo: "KPI 2 · Valor de la diferencia",
       tipo: "barras", campo: "valor_diferencia_soles", formato: "soles", grupo: "producto",
-      nota: "Los kg no explicados valorizados. Es contexto, no una pérdida confirmada." },
+      soloSi: "mes_completo", porQue: "valorizar un mes sin ventas registradas convierte "
+        + "las compras enteras en soles de diferencia",
+      nota: "Los kg no explicados valorizados, solo en meses con compras y ventas registradas. "
+        + "Es contexto, no una pérdida confirmada." },
     { id: "kpi3", vista: "kpi_3", titulo: "KPI 3 · Compras con segundo registro",
       tipo: "linea", campo: "kpi3_pct", formato: "pct",
       nota: "Compras cuya factura coincide con el registro de logística (S12)." },
@@ -383,6 +389,25 @@
     var filas = (respuesta.filas || []).filter(function (fila) { return pasa(fila, filtros()); });
     if (panel.nivelDetalle !== undefined) {
       filas = filas.filter(function (fila) { return String(fila.nivel) === panel.nivelDetalle; });
+    }
+    /*
+     * `soloSi` deja fuera las filas que la vista marca como no comparables. Medido el
+     * 29/11/2026 en `fact_balance_planta`: 56 de 57 meses no tienen ventas registradas, y en
+     * ellos `kpi1_neto` sale 0.995 constante — que es 1 menos la merma supuesta de 0.5 %, no
+     * una pérdida. Publicar ese promedio como indicador del proyecto seria presentar la falta
+     * de una fuente como una medicion del negocio.
+     */
+    if (panel.soloSi) {
+      var antes = filas.length;
+      filas = filas.filter(function (fila) {
+        return String(fila[panel.soloSi]).toLowerCase() === "true";
+      });
+      if (!filas.length) {
+        valor.textContent = "sin dato";
+        lienzoPanel.textContent = "ninguno de los " + antes + " meses del recorte tiene "
+          + panel.soloSi.replace(/_/g, " ") + ": " + panel.porQue;
+        return;
+      }
     }
     if (!filas.length) { valor.textContent = "sin dato"; lienzoPanel.textContent =
       "ninguna fila cumple los filtros"; return; }
