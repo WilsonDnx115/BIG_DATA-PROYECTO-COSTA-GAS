@@ -317,15 +317,26 @@ def calcular(compras, ventas, flota, maestro):
 
 # --- Interfaz `compras` del WP 0.8 desde Silver --------------------------------
 def llave_factura(proveedor, serie, numero):
-    """Llave «PROVEEDOR|SERIE|NUMERO»: mayúsculas, sin espacios, número sin ceros a la izquierda.
+    """Llave «PROVEEDOR|SERIE|NUMERO» con marcas canonicas y numero sin ceros iniciales.
 
-    La misma llave en logística (compras_glp) y en tesorería (pedidos_proveedor).
+    Las dos fuentes pueden nombrar al mismo proveedor con su razon social o su marca.
+    Solo se renombran las variantes conocidas; los demas conservan la normalizacion original.
     """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
+    proveedor_limpio = F.regexp_replace(F.upper(F.trim(proveedor)), r"\s+", " ")
+    proveedor_compacto = F.regexp_replace(proveedor_limpio, r"[^A-Z0-9]", "")
+    proveedor_canonico = (
+        F.when(proveedor_compacto.rlike(r"^(CORPORACION)?PRIMAX(SA)?$"), F.lit("PRIMAX"))
+        .when(proveedor_compacto.rlike(r"^SOLGAS(SA)?$"), F.lit("SOLGAS"))
+        .when(proveedor_compacto.rlike(r"^(PETROLEOSDELPERU)?PETROPERU(SA)?$"), F.lit("PETROPERU"))
+        .when(proveedor_compacto.rlike(
+            r"^PLUSPETROL(PERUCORPORATIONSA(FRACCIONAMIENTOPISCO)?)?$"), F.lit("PLUSPETROL"))
+        .otherwise(proveedor_limpio)
+    )
     limpio = lambda c: F.regexp_replace(F.upper(F.trim(c)), r"\s+", "")  # noqa: E731
     num = F.regexp_replace(limpio(numero), r"^0+(?=\d)", "")
-    return F.concat_ws("|", F.regexp_replace(F.upper(F.trim(proveedor)), r"\s+", " "), limpio(serie), num)
+    return F.concat_ws("|", proveedor_canonico, limpio(serie), num)
 
 
 def normalizar_compras(compras_glp):

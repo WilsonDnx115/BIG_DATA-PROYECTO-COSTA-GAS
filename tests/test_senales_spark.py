@@ -288,6 +288,25 @@ def test_s12_cruce_tesoreria_logistica(spark):
     assert (fila["anio"], fila["mes"], fila["kg"]) == (2022, 4, 8000.0)    # solo tesorería: fecha de pago
 
 
+def test_llave_factura_normaliza_las_diez_razones_sociales_y_marcas(spark):
+    proveedores = [
+        "CORPORACION PRIMAX S.A.", "CORPORACION PRIMAX S.A", "CORPORACION PRIMAX SA",
+        "CORPORACION PRIMAX", "SOLGAS S.A.", "SOLGAS S.A",
+        "PETROLEOS DEL PERU PETROPERU S.A.", "PETROLEOS DEL PERU - PETROPERU S.A.",
+        "PLUSPETROL PERU CORPORATION S.A. - FRACCIONAMIENTO PISCO",
+        "PLUSPETROL PERU CORPORATION S.A.",
+        "PRIMAX", "SOLGAS", "PETROPERU", "PLUSPETROL", "PROVEEDOR NUEVO S.A.",
+    ]
+    origen = spark.createDataFrame([(p, "F001", "0001") for p in proveedores],
+                                   ["proveedor", "serie", "numero"])
+    filas = (origen.select(senales_spark.llave_factura("proveedor", "serie", "numero")
+                           .alias("factura_id")).collect())
+    esperadas = (["PRIMAX|F001|1"] * 5 + ["SOLGAS|F001|1"] * 3
+                 + ["PETROPERU|F001|1"] * 3 + ["PLUSPETROL|F001|1"] * 3
+                 + ["PROVEEDOR NUEVO S.A.|F001|1"])
+    assert [fila.factura_id for fila in filas] == esperadas
+
+
 # --- FR15 · control de sobrecobros F08 ----------------------------------------------
 def _sobrecobros():
     return pd.DataFrame({
