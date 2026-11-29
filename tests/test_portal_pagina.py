@@ -86,3 +86,37 @@ def test_el_refresco_se_detiene_con_la_pestana_oculta():
     assert "visibilitychange" in PANEL
     assert "visibilityState" in PANEL
     assert "REFRESCO_MS = 10000" in PANEL, "index.html anuncia que el estado se actualiza cada 10 s"
+
+
+# --- la tarjeta del modelo S12 (W13) ------------------------------------------------------
+
+def test_la_pagina_tiene_la_tarjeta_del_modelo_y_el_panel_la_pinta():
+    assert 'id="modelo"' in INDICE and 'id="lista-modelo"' in INDICE
+    assert "refrescarModelo" in PANEL and "pintarModelo" in PANEL
+
+
+def test_la_tarjeta_dice_si_el_modelo_esta_promovido_antes_que_sus_cifras():
+    """Un modelo entrenado no es un modelo en uso. Si el RF no supera a la regla S2+S6 no se
+    promueve, y mostrar su precisión sin decirlo haría creer que el detector lo está usando."""
+    bloque = PANEL[PANEL.index("function pintarModelo"):PANEL.index("function refrescarModelo")]
+
+    assert "promovido" in bloque
+    assert "S2+S6" in bloque, "la tarjeta debe nombrar la regla que sigue vigente"
+    posicion_estado = bloque.index("no promovido")
+    posicion_cifras = bloque.index("tarjetaKpi")
+    assert posicion_estado < posicion_cifras, "el estado se escribe antes que las métricas"
+
+
+def test_la_tarjeta_usa_la_evaluacion_hacia_adelante():
+    """`matriz_acumulada` mide sobre meses que el modelo no vio. Las métricas del
+    entrenamiento miden sobre lo que ya vio y siempre salen mejores."""
+    funcion = (FUNCIONES / "estado.py").read_text(encoding="utf-8")
+
+    assert "matriz_acumulada" in funcion
+    assert "precision_validacion" not in funcion, "esa es la del entrenamiento, no la de prueba"
+
+
+def test_el_portal_no_pinta_un_cero_cuando_el_modelo_no_trae_la_cifra():
+    bloque = PANEL[PANEL.index("function pct("):PANEL.index("function pintarModelo")]
+
+    assert "sin dato" in bloque
