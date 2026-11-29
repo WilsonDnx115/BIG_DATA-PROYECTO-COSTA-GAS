@@ -576,7 +576,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 *Anghelo · calidad y documentación*
 
 - [x] **A23** · docs: bitacora de decisiones y riesgos al cierre
-- [ ] **A24** · docs(resultados): insumos y cierre de hipotesis para el informe v17 — borrador parcial en [insumos_resultados_informe_2026-11-29.md](docs/evidencias/insumos_resultados_informe_2026-11-29.md); sigue abierto hasta F24 y la medicion posterior de W21
+- [ ] **A24** · docs(resultados): insumos y cierre de hipotesis para el informe v17 — matriz parcial en [correcciones_informe_v17.md](docs/resultados/correcciones_informe_v17.md); sigue abierto hasta F24, medicion posterior de W21 y revision independiente aplicable
 
 *Bruno · coordinación*
 
