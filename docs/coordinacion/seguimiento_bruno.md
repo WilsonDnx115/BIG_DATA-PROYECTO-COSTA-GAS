@@ -22,8 +22,8 @@ La correspondencia con `PLAN.md` está en [cronograma_cierre.md](cronograma_cier
 |---|---|
 | Hecho por otro integrante | BR01, BR02, BR04, BR05, BR06, BR07, BR10 |
 | Integrado en `main` el 28/11/2026 (PR #42, `854fa1f`, fusionado por Frank) | BR03, BR08, BR09, BR11, BR13, BR14, BR16, BR20 |
-| Acta redactada en `dev-bruno`, sin commit, hasta la conversación con Wilson | BR15 |
-| Disponible | BR12 (guía de uso: BR08, BR09 y BR11 ya están en `main`) |
+| En `dev-bruno` (commit `65e9f1d`), sin pull request | BR15 |
+| Implementado en `dev-bruno` el 28/11/2026 | BR12 (guía de uso) |
 | Bloqueado | BR17, BR18, BR19, BR21, BR22, BR23, BR24 |
 
 ## Estado por commit
@@ -41,10 +41,10 @@ La correspondencia con `PLAN.md` está en [cronograma_cierre.md](cronograma_cier
 | BR09 | Página Revisión ciega sobre `v_revision_ciega` | integrado (PR #42) | 28/11/2026 | `06_revision_ciega.json` y `sql/athena/tablero/revision_ciega.sql`; enlace por alerta al portal | `tests/test_tablero_paginas.py` pasa; sin importación en Grafana |
 | BR10 | Subida y estado por capa | hecho por Anghelo | 28/11/2026 | `757a7f2` (`portal/panel.js`) | `tests/test_portal_pagina.py`; refresca cada 10 s |
 | BR11 | KPI y formulario de revisión | integrado (PR #42) | 28/11/2026 | formulario en `portal/index.html`, validación en `portal/app.js`; KPI de `757a7f2` | `tests/test_portal_revision.py`: 21 casos, ejecuta la validación en node |
-| BR12 | Guía de uso | disponible | 28/11/2026 | BR08, BR09 y BR11 entraron a `main` con el PR #42 | — |
+| BR12 | Guía de uso | implementado en `dev-bruno` | 28/11/2026 | `docs/guias/guia_usuario.md`: por usuario (gerencia, operaciones, administración, control interno), cada KPI con su responsable de la Tabla 4.10 y el estado del sistema al 28/11 | cada enlace resuelve; cada umbral existe en `config.py` |
 | BR13 | Seguimiento semanal del KPI 5 | integrado (PR #42) | 28/11/2026 | `src/reportes/kpi5.py` | `tests/test_kpi5.py`: 10 casos con Athena simulado; sin corrida real |
 | BR14 | Consultas del tablero conciliadas con Python | integrado (PR #42) | 28/11/2026 | `sql/athena/queries/tablero_resumen.sql` | `tests/test_queries_tablero.py`: SQL (SQLite) y pandas dan lo mismo; fórmulas idénticas a `resumen.sql` |
-| BR15 | Acta de la decisión de EMR | acta redactada en `dev-bruno`, sin commit | 28/11/2026 | Acta N.º 1 en `actas.md`, con el material de Wilson (PR #43) y el [ADR 0029](../adr/0029-mapreduce-con-spark-sin-emr.md); el commit va después de la conversación con Wilson | `tests/test_sin_pendientes.py` pasa |
+| BR15 | Acta de la decisión de EMR | en `dev-bruno`, sin pull request | 28/11/2026 | `65e9f1d`: Acta N.º 1 en `actas.md`, con el material de Wilson (PR #43) y el [ADR 0029](../adr/0029-mapreduce-con-spark-sin-emr.md) | `tests/test_sin_pendientes.py` pasa |
 | BR16 | Cronograma con el avance real | integrado (PR #42) | 28/11/2026 | `cronograma_cierre.md` regenerado; 11 casillas B con `[x]` en `PLAN.md`, cada una con su commit | cada enlace relativo resuelve a un archivo que existe |
 | BR17 | Pruebas del portal publicado | bloqueado | 28/11/2026 | espera el despliegue de la corrección del 403 (ADR 0032, W22) y BR11 en `main` | — |
 | BR18 | Capturas del tablero con datos reales | bloqueado | 28/11/2026 | espera BR08 y BR09 en `main`, la conexión de Grafana con Athena (titular) y el fin del bloqueo por calidad de `fact_unidad_mes` | — |
@@ -100,4 +100,6 @@ La correspondencia con `PLAN.md` está en [cronograma_cierre.md](cronograma_cier
 | 26/11/2026 | `21e5f61` | Seguimiento de los commits de Coordinación |
 | 28/11/2026 | `15950c3` | Auditoría de BR01-BR24 (`auditoria_commits_bruno_2026-11-28.md`) |
 | 28/11/2026 | `dca5324` … `ac7d18a` | BR03, BR08, BR09, BR11, BR13, BR14, BR16 y BR20, más dos auditorías; integrados con el PR #42 (`854fa1f`) |
-| 28/11/2026 | sin commit | BR15 · Acta N.º 1 redactada en `actas.md` |
+| 28/11/2026 | `65e9f1d` | BR15 · Acta N.º 1 en `actas.md` |
+| 28/11/2026 | `8f4acfd` | Seguimiento tras el PR #42 |
+| 28/11/2026 | sin commit | BR12 · `docs/guias/guia_usuario.md` |
