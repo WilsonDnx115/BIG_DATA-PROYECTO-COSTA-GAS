@@ -4,16 +4,23 @@ Un archivo YAML por tabla. Es la única fuente de verdad del esquema (base B5 y 
 
 ## Estado de cada contrato
 
-**Diez contratos, todos con fuente declarada y leída.** Las filas de abajo son una **corrida
-local** sobre los 35 archivos de la entrega (pandas, sin escribir nada en el lago). No son las de
-la carga a S3: cuando esa corrida exista, las cifras se vuelven a tomar de `silver/_control/`,
-que es la fuente oficial.
+**Diez contratos, todos con fuente declarada y leída.** Las filas de abajo salen de
+`silver/_control/`, que es la fuente oficial: son las de la **carga inicial a S3** del 28/11/2026,
+02:24–02:38 UTC, medidas en
+[`calidad_carga_inicial.md`](../docs/evidencias/calidad_carga_inicial.md).
 
 Excepción: el conteo de `distribuidores` se actualiza con la corrida AWS del 28/11/2026.
 
 ```powershell
-python -c "from src.silver import procesar; procesar.procesar_archivo('<archivo>', escribir=False)"
+aws s3 cp s3://costagas-trujillo-lake-upao-g4-2026/silver/_control/ .\_control\ --recursive --profile costagas-gobierno
 ```
+
+Nueve de las diez tablas coinciden al dígito con la corrida local en pandas que publicaba este
+cuadro antes de la carga. La décima, `distribuidores`, se corrigió: decía 2 244 filas en 6 hojas,
+que era un conteo del orden de las **filas leídas**; las **efectivas** son 1 285 en 7 hojas. Las
+cuatro fuentes leen 2 172 filas en bruto, y casi todo el hueco viene de `MEGA GAS` de relación,
+que lee 996 filas y solo tiene 111 con dato: el resto son filas vacías por debajo del último
+registro. No hay pérdida de datos.
 
 | Tabla | Filas efectivas | Fuentes | Lo que no cubre |
 |---|---|---|---|

@@ -355,11 +355,19 @@ def estado_calidad_kpi4(spark, args) -> dict:
 
 
 def paso_dimensiones(spark, args) -> list[str]:
-    """W08: las seis dimensiones del modelo estrella, en Iceberg."""
+    """W08: las seis dimensiones del modelo estrella, en Iceberg.
+
+    `gastos` y `ventas_unidad_mes` entran aunque ninguna dimension salga de
+    ellas: son las fuentes de `fact_unidad_mes`, y si sus placas no estan en
+    `dim_unidad` el hecho queda con filas huerfanas (AR05, defecto 1 de la
+    corrida del 28/11).
+    """
     return dimensiones.construir_y_escribir(spark, {
         "unidades": leer_silver(spark, "unidades"),
         "compras": leer_silver(spark, "compras_glp"),
         "ventas": leer_silver(spark, "ventas_detalle"),
+        "gastos": leer_silver(spark, "gastos"),
+        "ventas_unidad_mes": leer_silver(spark, "ventas_unidad_mes"),
     })
 
 

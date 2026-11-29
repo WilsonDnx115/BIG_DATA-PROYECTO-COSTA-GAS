@@ -2,22 +2,36 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ListarSoloSusPrefijos",
+      "Sid": "ListarElBucket",
       "Effect": "Allow",
       "Action": [
-        "s3:ListBucket",
-        "s3:GetBucketLocation"
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::costagas-trujillo-lake-*"
+    },
+    {
+      "Sid": "NoListarLoCrudo",
+      "Effect": "Deny",
+      "Action": [
+        "s3:ListBucket"
       ],
       "Resource": "arn:aws:s3:::costagas-trujillo-lake-*",
       "Condition": {
         "StringLike": {
           "s3:prefix": [
-            "silver/*",
-            "gold/*",
-            "athena-results/*"
+            "bronze/*",
+            "landing/*"
           ]
         }
       }
+    },
+    {
+      "Sid": "UbicacionDelBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "arn:aws:s3:::costagas-trujillo-lake-*"
     },
     {
       "Sid": "LeerCapasPermitidas",
@@ -34,7 +48,8 @@
       "Action": [
         "s3:GetObject",
         "s3:PutObject",
-        "s3:AbortMultipartUpload"
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
       ],
       "Resource": "arn:aws:s3:::costagas-trujillo-lake-*/athena-results/*"
     },
