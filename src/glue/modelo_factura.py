@@ -50,12 +50,17 @@ def _precio_usd_kg(tesoreria):
         F.col("usd_por_kg").cast("double").alias("_usd_kg_t")).dropDuplicates(["factura_id"])
 
 
-def construir(compras, tesoreria, fecha_corte: str, tc=None, unidades=None):
+def construir(compras, tesoreria, fecha_corte: str, tc=None, unidades=None,
+              aplicar_ventana: bool = True):
     """modelo_factura a la fecha de corte.
 
     compras: interfaz `compras` del WP 0.8 (`senales_spark.normalizar_compras`).
     tesoreria: Silver `pedidos_proveedor`. tc: interfaz `tc` (fecha, tc_oficial), opcional.
     unidades: Silver `unidades` (placa_norm, capacidad_glp_kg), opcional.
+    aplicar_ventana: deja solo las facturas de la ventana S12 del catálogo (feb-2022 a
+    jul-2023), la misma que aplica `senales_spark.s12`. Fuera de ella tesorería no tiene
+    registros, y una factura sin pareja por falta de cobertura no es una anomalía. El filtro
+    va al final para que la mediana de precio y el plazo de pago usen la historia previa.
     """
     from pyspark.sql import Window  # noqa: PLC0415
     from pyspark.sql import functions as F  # noqa: PLC0415
@@ -116,4 +121,6 @@ def construir(compras, tesoreria, fecha_corte: str, tc=None, unidades=None):
     else:
         d = d.withColumn("ratio_carga_capacidad", F.lit(None).cast("double"))
 
+    if aplicar_ventana:
+        d = d.filter(senales_spark.en_ventana("S12"))
     return d.select(*COLUMNAS)

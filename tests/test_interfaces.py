@@ -46,7 +46,20 @@ def test_la_fuente_del_tipo_de_cambio_es_la_del_extractor():
     from src.glue import externos_job
 
     assert "bcrp" in externos_job.FUENTES
-    assert interfaces.FORMATO_FECHA_BCRP == "dd.MMM.yy"
+    assert externos_job.MESES_BCRP["SET"] == externos_job.MESES_BCRP["SEP"] == 9
+
+
+def test_fecha_bcrp_entiende_los_meses_en_castellano(spark):
+    """La API devuelve «03.Ene.22»: los meses que difieren del ingles no se pierden."""
+    from src.glue import externos_job
+
+    textos = ["03.Ene.22", "15.Abr.22", "01.Ago.23", "30.Set.22", "31.Dic.21", "02.Mar.20",
+              "29.Nov.26", "03.Sep.22", "n.d.", "32.Xyz.22"]
+    df = spark.createDataFrame([(t,) for t in textos], "t string")
+    r = {x["t"]: x["f"] for x in df.select("t", externos_job.fecha_bcrp("t").alias("f")).take(20)}
+    assert [str(r[t]) for t in textos[:8]] == ["2022-01-03", "2022-04-15", "2023-08-01", "2022-09-30",
+                                              "2021-12-31", "2020-03-02", "2026-11-29", "2022-09-03"]
+    assert r["n.d."] is None and r["32.Xyz.22"] is None
 
 
 # --- las interfaces armadas de verdad (necesitan Spark) -----------------------

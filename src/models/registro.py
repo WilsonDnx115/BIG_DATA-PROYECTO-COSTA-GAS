@@ -25,16 +25,17 @@ MODELO = "s12"
 VIGENTE = "vigente.json"
 
 
-def ruta_base(modelo: str = MODELO) -> str:
-    return rutas.ruta("gold", "_modelos", modelo)
+def ruta_base(modelo: str = MODELO, lake_uri: str | None = None) -> str:
+    """Devuelve la raiz del modelo en el lago indicado por el job."""
+    return rutas.ruta("gold", "_modelos", modelo, lake_uri=lake_uri)
 
 
-def ruta_corrida(fecha: str, modelo: str = MODELO) -> str:
-    return f"{ruta_base(modelo)}/corrida={fecha}"
+def ruta_corrida(fecha: str, modelo: str = MODELO, base: str | None = None) -> str:
+    return f"{base or ruta_base(modelo)}/corrida={fecha}"
 
 
-def ruta_vigente(modelo: str = MODELO) -> str:
-    return f"{ruta_base(modelo)}/{VIGENTE}"
+def ruta_vigente(modelo: str = MODELO, base: str | None = None) -> str:
+    return f"{base or ruta_base(modelo)}/{VIGENTE}"
 
 
 def _leer_json(ruta: str) -> dict | None:
@@ -53,7 +54,14 @@ def _leer_json(ruta: str) -> dict | None:
 
 
 def _guardar_modelo(modelo, destino: str) -> str:
-    """Spark MLlib guarda con `save()`; scikit-learn se serializa con pickle."""
+    """Spark MLlib guarda con `write().overwrite()`; scikit-learn se serializa con pickle.
+
+    Repetir la corrida del mismo día reemplaza su modelo: la corrida se identifica por la
+    fecha de corte, y `save()` sin overwrite falla si la carpeta ya existe.
+    """
+    if hasattr(modelo, "write"):
+        modelo.write().overwrite().save(destino)
+        return destino
     if hasattr(modelo, "save"):
         modelo.save(destino)
         return destino

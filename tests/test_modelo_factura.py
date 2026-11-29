@@ -102,3 +102,37 @@ def test_sirve_al_clasificador_y_a_la_vista_del_kpi3(sp):
     assert necesarias <= set(t.columns)
     entrenamiento = mllib.conjunto_de_entrenamiento(t)
     assert entrenamiento.count() == 4                                     # maduras y con etiqueta
+
+
+def test_fuera_de_la_ventana_s12_no_entra_como_anomalia(sp):
+    """Una factura del piloto 2020 sin pareja en tesorería es falta de cobertura, no anomalía."""
+    lg = pd.concat([logistica(), pd.DataFrame([
+        ("PETROPERU", "F009", "5", "555", "2020-05-04", 9_000.0, 5_400.0, 3.40, "ABC123"),
+        ("SOLGAS", "F002", "40", "404", "2023-08-01", 7_000.0, 4_200.0, 3.70, "XYZ789"),
+    ], columns=logistica().columns)], ignore_index=True)
+    lg["fecha_factura"] = _fechas(lg["fecha_factura"])
+    compras = senales_spark.normalizar_compras(sp(lg))
+    con = {r["factura_id"] for r in modelo_factura.construir(compras, sp(tesoreria()), "2023-12-31").take(100)}
+    assert "PETROPERU|F009|5" not in con and "SOLGAS|F002|40" not in con
+    assert "PETROPERU|F001|3" in con                                     # dentro de la ventana sigue
+    sin = {r["factura_id"]: r["clase_s12"] for r in modelo_factura.construir(
+        compras, sp(tesoreria()), "2023-12-31", aplicar_ventana=False).take(100)}
+    assert sin["PETROPERU|F009|5"] == "solo_logistica"
+
+
+def test_solo_tesoreria_sin_pago_ni_vencimiento_usa_la_fecha_de_emision(sp):
+    """Sin fecha de pago ni de vencimiento, la fecha de emisión de tesorería ubica la factura."""
+    t = tesoreria()
+    t["fecha"] = _fechas(pd.Series(["2022-03-01", "2022-03-05", "2022-06-20", "2022-03-02", "2022-04-01"]))
+    t = pd.concat([t, pd.DataFrame([
+        ("SOLGAS", "F002-120", 6_000.0, 0.61, None, None, "2022-09-15"),   # dentro de la ventana
+        ("SOLGAS", "F002-121", 6_000.0, 0.61, None, None, "2021-05-10"),   # fuera de la ventana
+    ], columns=t.columns)], ignore_index=True)
+    for c in ("fecha_pago", "fecha_vence", "fecha"):
+        t[c] = _fechas(t[c])
+    compras = senales_spark.normalizar_compras(sp(logistica()))
+    r = {x["factura_id"]: x for x in modelo_factura.construir(compras, sp(t), "2023-12-31").take(100)}
+    assert r["SOLGAS|F002|120"]["clase_s12"] == "solo_tesoreria"
+    assert str(r["SOLGAS|F002|120"]["fecha"]) == "2022-09-15" and r["SOLGAS|F002|120"]["anio"] == 2022
+    assert "SOLGAS|F002|121" not in r
+    assert str(r["PETROPERU|F001|3"]["fecha"]) == "2022-03-10"          # manda la fecha de logística

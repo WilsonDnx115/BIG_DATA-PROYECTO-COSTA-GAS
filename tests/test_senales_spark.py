@@ -288,6 +288,27 @@ def test_s12_cruce_tesoreria_logistica(spark):
     assert (fila["anio"], fila["mes"], fila["kg"]) == (2022, 4, 8000.0)    # solo tesorería: fecha de pago
 
 
+def test_llave_factura_normaliza_las_diez_razones_sociales_y_marcas(spark):
+    from src.glue import senales_spark
+
+    proveedores = [
+        "CORPORACION PRIMAX S.A.", "CORPORACION PRIMAX S.A", "CORPORACION PRIMAX SA",
+        "CORPORACION PRIMAX", "SOLGAS S.A.", "SOLGAS S.A",
+        "PETROLEOS DEL PERU PETROPERU S.A.", "PETROLEOS DEL PERU - PETROPERU S.A.",
+        "PLUSPETROL PERU CORPORATION S.A. - FRACCIONAMIENTO PISCO",
+        "PLUSPETROL PERU CORPORATION S.A.",
+        "PRIMAX", "SOLGAS", "PETROPERU", "PLUSPETROL", "PROVEEDOR NUEVO S.A.",
+    ]
+    origen = spark.createDataFrame([(p, "F001", "0001") for p in proveedores],
+                                   ["proveedor", "serie", "numero"])
+    filas = (origen.select(senales_spark.llave_factura("proveedor", "serie", "numero")
+                           .alias("factura_id")).collect())
+    esperadas = (["PRIMAX|F001|1"] * 5 + ["SOLGAS|F001|1"] * 3
+                 + ["PETROPERU|F001|1"] * 3 + ["PLUSPETROL|F001|1"] * 3
+                 + ["PROVEEDOR NUEVO S.A.|F001|1"])
+    assert sorted(fila.factura_id for fila in filas) == sorted(esperadas)
+
+
 # --- FR15 · control de sobrecobros F08 ----------------------------------------------
 def _sobrecobros():
     return pd.DataFrame({
@@ -360,6 +381,26 @@ def test_s10_doce_por_ciento_bajo_la_mediana_dispara_y_cinco_no(spark):
     assert (fila["factura_id"], fila["unidad_id"], fila["rol"]) == ("B-4", "c4", "cliente")
     assert fila["puntaje"] == pytest.approx(0.12) and fila["resolucion"] == "linea_venta"
     assert fila["valor_soles"] is None
+
+
+def test_s10_lineas_sin_documento_del_mismo_dia_no_comparten_id(spark):
+    """En 2020 las líneas no traen documento ni cliente: la procedencia las distingue."""
+    from src.glue import senales_spark
+
+    v = _ventas_detalle([
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 100.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 100.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 100.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 80.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 80.0, 10.0, None),
+    ])
+    v["origen"], v["hoja"], v["fila"] = "ventas_2020.xlsx", "Hoja1", range(2, 7)
+    a = senales_spark.s10_ventas(_a_spark(spark, v))
+    ids = [r["id_alerta"] for r in a.take(10)]
+    assert len(ids) == 2 and len(set(ids)) == 2
+    otra = [r["id_alerta"] for r in senales_spark.s10_ventas(_a_spark(spark, v)).take(10)]
+    assert sorted(ids) == sorted(otra)                                   # el mismo id en otra corrida
+    assert "_detalle_alerta" not in a.columns
 
 
 def test_s10_compara_cada_articulo_con_su_propia_mediana(spark):

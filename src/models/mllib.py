@@ -39,10 +39,16 @@ def columnas_de_entrada() -> list[str]:
 
 
 def preparar_variables(df):
-    """Codifica los faltantes con centinela y marca, y deja las variables en double."""
+    """Codifica los faltantes con centinela y marca, y deja las variables en double.
+
+    Las facturas sin kg no entran al modelo: en la corrida del 2026-11-29 fueron 18 de las 38
+    `solo_tesoreria` y ninguna de otra clase (docs/evidencias/s12_primer_entrenamiento.md), así
+    que un centinela en kg le daría al modelo la etiqueta por la ausencia del dato. Esas
+    facturas siguen alertadas por la regla S12.
+    """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
-    salida = df
+    salida = df.filter(F.col("kg").isNotNull())
     for v in VARIABLES_CON_FALTANTES:
         salida = salida.withColumn(f"{v}_conocido", F.col(v).isNotNull().cast("double"))
         salida = salida.withColumn(v, F.coalesce(F.col(v).cast("double"), F.lit(CENTINELA)))
@@ -273,24 +279,27 @@ def entrenar_validar_probar(entrenamiento, validacion, prueba, alertas_regla=Non
 
     from src.models import metricas  # noqa: PLC0415
 
-    puntuado = modelo.transform(preparar_variables(prueba))
+    preparada = preparar_variables(prueba)          # sin las facturas sin kg
+    n_puntuables = preparada.count()
+    puntuado = modelo.transform(preparada)
     filas = (puntuado.select("factura_id", F.col(ETIQUETA).alias("y"),
                              vector_to_array("probability").getItem(1).alias("prob"))
              .take(100_000))
-    if len(filas) != prueba.count():
+    if len(filas) != n_puntuables:
         raise ValueError("la evaluación excede el límite seguro de 100 000 facturas")
     ids = [str(r["factura_id"]) for r in filas]
     y = [int(r["y"]) for r in filas]
     prob = [float(r["prob"]) for r in filas]
     pred = [int(p >= umbral["umbral"]) for p in prob]
     m = matriz(list(zip(prob, y)), umbral["umbral"])
-    pr_auc = metricas.pr_auc_mllib(modelo.transform(preparar_variables(prueba)))
+    pr_auc = metricas.pr_auc_mllib(puntuado)
     promedio = metricas.precision_promedio(y, prob)
     comparacion = None
     if alertas_regla is not None:
         pred_regla = metricas.regla_s2_s6(pd.Series(ids), alertas_regla)
         comparacion = metricas.comparar_con_regla(y, pred, pred_regla)
     return {"estado": "evaluado", "umbral": umbral["umbral"],
+            "n_prueba_sin_kg": prueba.count() - n_puntuables,
             "precision_validacion": umbral["precision"], "recall_validacion": umbral["recall"],
             "cumple_meta": umbral["cumple_meta"], "pr_auc_mllib": pr_auc,
             "precision_promedio": promedio, "comparacion_regla": comparacion,

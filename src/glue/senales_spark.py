@@ -76,7 +76,7 @@ def _texto(valor):
 
 
 def _alertas(df, senal: str, motivo, *, kg, puntaje=None, tipo="regla", unidad=None, rol=None,
-             factura=None, scop=None, valor=None):
+             factura=None, scop=None, valor=None, detalle=None):
     """Lleva las filas que disparan una señal al contrato `fact_alerta_base`.
 
     `valor` (S/) queda nulo salvo en el control de sobrecobros del F08, el único caso en que
@@ -84,11 +84,16 @@ def _alertas(df, senal: str, motivo, *, kg, puntaje=None, tipo="regla", unidad=N
 
     El id es determinístico (SHA-256 de señal, tipo, resolución, fecha, unidad, factura y
     motivo, 24 caracteres), así la misma alerta en otra corrida tiene el mismo id y el
-    MERGE en Iceberg no la duplica.
+    MERGE en Iceberg no la duplica. `detalle` entra al id cuando la resolución es más fina
+    que esos campos: S10 es por línea de venta, y en 2020 las líneas no traen documento ni
+    cliente (s10_id_por_linea.md); sin él, varias líneas del mismo día compartían el id.
     """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
     regla = REGLAS[senal]
+    if detalle is not None:
+        df = df.withColumn("_detalle_alerta", detalle)
+        df_detalle = F.col("_detalle_alerta")
     out = df.select(
         F.lit(senal).alias("senal"),
         _texto(tipo).alias("tipo"),
@@ -105,11 +110,14 @@ def _alertas(df, senal: str, motivo, *, kg, puntaje=None, tipo="regla", unidad=N
         F.lit("pendiente").alias("estado_revision"),
         _texto(motivo).alias("motivo"),
         F.lit(",".join(regla["fuentes"])).alias("fuentes"),
+        *([df_detalle] if detalle is not None else []),
     )
     out = out.withColumn("anio", F.year("fecha")).withColumn("mes", F.month("fecha"))
-    clave = F.concat_ws("|", *[F.coalesce(F.col(c).cast("string"), F.lit(""))
-                               for c in ("senal", "tipo", "resolucion", "fecha", "unidad_id",
-                                         "factura_id", "motivo")])
+    partes = [F.coalesce(F.col(c).cast("string"), F.lit(""))
+              for c in ("senal", "tipo", "resolucion", "fecha", "unidad_id", "factura_id", "motivo")]
+    if detalle is not None:
+        partes.append(F.coalesce(df_detalle.cast("string"), F.lit("")))
+    clave = F.concat_ws("|", *partes)
     return out.withColumn("id_alerta", F.substring(F.sha2(clave, 256), 1, 24)).select(*COLUMNAS_ALERTA)
 
 
@@ -222,7 +230,16 @@ def s10_ventas(ventas_detalle, aplicar_ventana: bool = True):
     motivo = "precio_bajo_mediana_del_canal_y_presentacion" if "canal" in v.columns         else "precio_bajo_mediana_de_la_presentacion"
     return _alertas(d, "S10", motivo, kg=F.col("kg"),
                     puntaje=F.lit(1.0) - F.col("precio_unitario") / F.col("_mediana"),
-                    unidad=F.col("cliente_id"), rol="cliente", factura=F.col("documento"))
+                    unidad=F.col("cliente_id"), rol="cliente", factura=F.col("documento"),
+                    detalle=_procedencia(d))
+
+
+def _procedencia(df):
+    """Archivo, hoja y fila de origen de cada línea: estable entre corridas de la misma entrega."""
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    columnas = [c for c in ("origen", "hoja", "fila", "linea") if c in df.columns]
+    return F.concat_ws("|", *[F.coalesce(F.col(c).cast("string"), F.lit("")) for c in columnas])         if columnas else None
 
 
 def puente_cliente_distribuidor(clientes, sal: str):
@@ -317,15 +334,26 @@ def calcular(compras, ventas, flota, maestro):
 
 # --- Interfaz `compras` del WP 0.8 desde Silver --------------------------------
 def llave_factura(proveedor, serie, numero):
-    """Llave «PROVEEDOR|SERIE|NUMERO»: mayúsculas, sin espacios, número sin ceros a la izquierda.
+    """Llave «PROVEEDOR|SERIE|NUMERO» con marcas canonicas y numero sin ceros iniciales.
 
-    La misma llave en logística (compras_glp) y en tesorería (pedidos_proveedor).
+    Las dos fuentes pueden nombrar al mismo proveedor con su razon social o su marca.
+    Solo se renombran las variantes conocidas; los demas conservan la normalizacion original.
     """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
+    proveedor_limpio = F.regexp_replace(F.upper(F.trim(proveedor)), r"\s+", " ")
+    proveedor_compacto = F.regexp_replace(proveedor_limpio, r"[^A-Z0-9]", "")
+    proveedor_canonico = (
+        F.when(proveedor_compacto.rlike(r"^(CORPORACION)?PRIMAX(SA)?$"), F.lit("PRIMAX"))
+        .when(proveedor_compacto.rlike(r"^SOLGAS(SA)?$"), F.lit("SOLGAS"))
+        .when(proveedor_compacto.rlike(r"^(PETROLEOSDELPERU)?PETROPERU(SA)?$"), F.lit("PETROPERU"))
+        .when(proveedor_compacto.rlike(
+            r"^PLUSPETROL(PERUCORPORATIONSA(FRACCIONAMIENTOPISCO)?)?$"), F.lit("PLUSPETROL"))
+        .otherwise(proveedor_limpio)
+    )
     limpio = lambda c: F.regexp_replace(F.upper(F.trim(c)), r"\s+", "")  # noqa: E731
     num = F.regexp_replace(limpio(numero), r"^0+(?=\d)", "")
-    return F.concat_ws("|", F.regexp_replace(F.upper(F.trim(proveedor)), r"\s+", " "), limpio(serie), num)
+    return F.concat_ws("|", proveedor_canonico, limpio(serie), num)
 
 
 def normalizar_compras(compras_glp):
@@ -595,7 +623,8 @@ def cruce_s12(tesoreria, compras):
         llave_factura(F.col("proveedor"), partes.getItem(0), partes.getItem(1)).alias("_llave_t"),
         F.col("kg").cast("double").alias("kg_tesoreria"),
         F.col("fecha_pago").cast("date").alias("fecha_pago"),
-        F.col("fecha_vence").cast("date").alias("fecha_vence"))
+        F.col("fecha_vence").cast("date").alias("fecha_vence"),
+        (F.col("fecha") if "fecha" in tesoreria.columns else F.lit(None)).cast("date").alias("_fecha_t"))
     lg = compras.select(F.col("factura_id").alias("_llave_l"), "unidad_id", "codigo_scop",
                         F.col("fecha").alias("_fecha_l"), F.col("kg").cast("double").alias("kg_logistica"))
     j = lg.join(t, lg["_llave_l"] == t["_llave_t"], "full_outer")
@@ -604,12 +633,16 @@ def cruce_s12(tesoreria, compras):
              .when(F.col("kg_logistica").isNull() | F.col("kg_tesoreria").isNull(), "kg_desconocido")
              .when(F.abs(F.col("kg_logistica") - F.col("kg_tesoreria")) > F.lit(config.TOL_KG_S12), "kg_distinto")
              .otherwise("coincide"))
-    fecha = F.coalesce(F.col("_fecha_l"), F.col("fecha_pago"), F.col("fecha_vence"))
+    # Fecha de la factura: la de logística; si no hay, la de emisión en tesorería; si tampoco,
+    # la de pago o vencimiento. 350 de las 1 150 filas de tesorería no tienen pago ni
+    # vencimiento (s12_ventana_modelo_factura.md) y sin su fecha de emisión quedaban fuera
+    # de la ventana S12.
+    fecha = F.coalesce(F.col("_fecha_l"), F.col("_fecha_t"), F.col("fecha_pago"), F.col("fecha_vence"))
     return (j.withColumn("factura_id", F.coalesce(F.col("_llave_l"), F.col("_llave_t")))
             .withColumn("clase_s12", clase)
             .withColumn("fecha", fecha)
             .withColumn("anio", F.year(fecha)).withColumn("mes", F.month(fecha))
-            .drop("_llave_l", "_llave_t", "_fecha_l"))
+            .drop("_llave_l", "_llave_t", "_fecha_l", "_fecha_t"))
 
 
 def s12(tesoreria, compras, aplicar_ventana: bool = True):

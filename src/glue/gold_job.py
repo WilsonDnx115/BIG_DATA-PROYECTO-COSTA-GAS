@@ -371,13 +371,30 @@ def paso_dimensiones(spark, args) -> list[str]:
     })
 
 
+def resumen_tc(tc) -> str:
+    """Filas y rango de fechas de la interfaz `tc`, agregados, para el log del job."""
+    if tc is None:
+        return "sin interfaz"
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    (fila,) = tc.agg(F.count("*").alias("n"), F.min("fecha").alias("ini"),
+                     F.max("fecha").alias("fin")).take(1)
+    return f"{fila['n']} dias, {fila['ini']} a {fila['fin']}"
+
+
 def tabla_de_modelado(spark, args, fecha_corte: str):
-    """gold/modelo_factura a la fecha de corte, con las entradas del WP 0.8 (F07)."""
+    """gold/modelo_factura a la fecha de corte, con las entradas del WP 0.8 (F07).
+
+    Una fila por `factura_id`, la misma que escribe Gold: el entrenamiento y la puntuación no
+    deben ver las repeticiones de llave del cruce (s12_primer_entrenamiento.md).
+    """
     from src.glue import modelo_factura  # noqa: PLC0415
 
     e = entradas_de_senales(spark, args)
-    return modelo_factura.construir(e["compras"], e["tesoreria"], fecha_corte, tc=e.get("tc"),
-                                    unidades=leer_silver(spark, "unidades"))
+    print(f"[modelo_factura] tc: {resumen_tc(e.get('tc'))}")
+    return deduplicar_facturas(modelo_factura.construir(
+        e["compras"], e["tesoreria"], fecha_corte, tc=e.get("tc"),
+        unidades=leer_silver(spark, "unidades")))
 
 
 def deduplicar_facturas(facturas):
@@ -719,8 +736,9 @@ def modo_entrenar(spark, args) -> dict:
 
     resumen = _pendiente("entrenar")
     corte = dt.date.today().isoformat()
+    base_modelo = registro.ruta_base(lake_uri=args.lake_uri)
     facturas = tabla_de_modelado(spark, args, corte)
-    r = entrenamiento.entrenar_y_registrar(facturas, corte)
+    r = entrenamiento.entrenar_y_registrar(facturas, corte, base=base_modelo)
     resumen.update({"estado": r["estado"], "promovido": r["promovido"]})
     if r.get("ficha"):
         resumen["escrito"].append(r["ficha"]["ruta"])
@@ -739,14 +757,17 @@ def modo_entrenar(spark, args) -> dict:
         if r.get("promovido"):
             ficha = r["ficha"]
             ficha["metricas"]["usa_regla"] = evaluacion["usa_regla"]
-            lake_io.escribir_json(ficha["metricas"], f"{registro.ruta_corrida(corte)}/metricas.json")
-            lake_io.escribir_json(ficha, registro.ruta_vigente())
+            lake_io.escribir_json(
+                ficha["metricas"],
+                f"{registro.ruta_corrida(corte, base=base_modelo)}/metricas.json",
+            )
+            lake_io.escribir_json(ficha, registro.ruta_vigente(base=base_modelo))
         resumen["usa_regla"] = evaluacion["usa_regla"]
     else:
         evaluacion = {"estado": r["estado"], "motivo": "no hay entrenamiento evaluable al corte",
                       "usa_regla": True}
         resumen["usa_regla"] = True
-    evidencia = f"{registro.ruta_corrida(corte)}/evaluacion.json"
+    evidencia = f"{registro.ruta_corrida(corte, base=base_modelo)}/evaluacion.json"
     lake_io.escribir_json(evaluacion, evidencia)
     resumen["escrito"].append(evidencia)
     return resumen

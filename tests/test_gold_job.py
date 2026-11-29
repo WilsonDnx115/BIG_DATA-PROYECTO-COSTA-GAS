@@ -194,6 +194,33 @@ def test_modelo_factura_se_persiste_con_la_llave_natural(monkeypatch):
     assert llamado["tabla"] == "modelo_factura" and llamado["llave"] == ("factura_id",)
 
 
+def test_tabla_de_modelado_entrega_una_fila_por_factura(monkeypatch):
+    """Entrenar y puntuar usan la misma tabla deduplicada que escribe Gold."""
+    from src.glue import modelo_factura
+
+    monkeypatch.setattr(gold_job, "entradas_de_senales",
+                        lambda spark, args: {"compras": "c", "tesoreria": "t", "tc": "tc"})
+    monkeypatch.setattr(gold_job, "leer_silver", lambda spark, tabla: f"silver:{tabla}")
+    monkeypatch.setattr(gold_job, "resumen_tc", lambda tc: "diagnostico")
+    monkeypatch.setattr(modelo_factura, "construir", lambda *a, **k: ("con_repetidas", a, k))
+    monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: ("deduplicada", df))
+    r = gold_job.tabla_de_modelado(object(), object(), "2026-11-29")
+    assert r[0] == "deduplicada" and r[1][0] == "con_repetidas"
+    assert r[1][2] == {"tc": "tc", "unidades": "silver:unidades"}
+
+
+def test_resumen_tc_dice_si_falta_la_interfaz():
+    assert gold_job.resumen_tc(None) == "sin interfaz"
+
+
+def test_resumen_tc_cuenta_dias_y_rango(spark):
+    import datetime as dt
+
+    tc = spark.createDataFrame([(dt.date(2022, 1, 3), 3.99), (dt.date(2022, 1, 4), 3.97)],
+                               "fecha date, tc_oficial double")
+    assert gold_job.resumen_tc(tc) == "2 dias, 2022-01-03 a 2022-01-04"
+
+
 def test_deduplicar_facturas_conserva_una_fila_determinista_por_llave(spark):
     base = spark.createDataFrame([( "f2", 2), ("f1", 2), ("f1", 1)],
                                  "factura_id string, valor int")
