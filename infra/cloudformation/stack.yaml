@@ -1159,8 +1159,16 @@ Resources:
               - Effect: Allow
                 Action: [s3:PutObject]
                 Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/gold/revision_alerta/*
+              # Resultados de Athena. `s3:GetBucketLocation` no es opcional: antes de lanzar la
+              # consulta, Athena verifica el bucket de salida y sin ese permiso responde
+              # `InvalidRequestException: Unable to verify/create output bucket` sin llegar a
+              # ejecutar nada. Medido el 29/11/2026: los nueve paneles del tablero decian «sin
+              # dato · la consulta termino en error». Las acciones multipart son las que usa
+              # Athena para escribir un resultado grande.
               - Effect: Allow
-                Action: [s3:GetObject, s3:PutObject, s3:ListBucket]
+                Action: [s3:GetObject, s3:PutObject, s3:ListBucket, s3:GetBucketLocation,
+                         s3:ListBucketMultipartUploads, s3:ListMultipartUploadParts,
+                         s3:AbortMultipartUpload]
                 Resource:
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/athena-results/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}

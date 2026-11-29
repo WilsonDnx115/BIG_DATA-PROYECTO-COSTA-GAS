@@ -167,3 +167,47 @@ def test_el_navegador_manda_el_hash_del_cuerpo():
     assert "function hashDelCuerpo" in app
     # Un GET no lleva cuerpo y no necesita la cabecera.
     assert 'typeof cuerpo !== "string"' in app
+
+
+# --- El rol del portal puede usar Athena ------------------------------------------------
+def _politica_del_portal(recursos: dict) -> list[dict]:
+    rol = recursos["RolPortal"]["Properties"]
+    for politica in rol["Policies"]:
+        return politica["PolicyDocument"]["Statement"]
+    raise AssertionError("RolPortal sin politica en linea")
+
+
+def test_el_rol_puede_verificar_el_bucket_de_resultados_de_athena(recursos):
+    """Medido el 29/11/2026 en AWS: sin `s3:GetBucketLocation` los nueve paneles del tablero
+    decian «sin dato · la consulta termino en error».
+
+    Antes de lanzar la consulta, Athena verifica el bucket de salida; sin ese permiso responde
+    `InvalidRequestException: Unable to verify/create output bucket` y no ejecuta nada. El
+    permiso va sobre el **bucket**, no sobre el prefijo, asi que es facil darlo por supuesto al
+    conceder `athena-results/*`.
+    """
+    acciones = set()
+    for st in _politica_del_portal(recursos):
+        recursos_st = st.get("Resource")
+        recursos_st = recursos_st if isinstance(recursos_st, list) else [recursos_st]
+        if any("athena-results" in str(r) for r in recursos_st):
+            accion = st["Action"]
+            acciones.update(accion if isinstance(accion, list) else [accion])
+
+    assert "s3:GetBucketLocation" in acciones, (
+        "sin este permiso Athena responde «Unable to verify/create output bucket»")
+    for multipart in ("s3:ListBucketMultipartUploads", "s3:AbortMultipartUpload"):
+        assert multipart in acciones, f"Athena necesita {multipart} para un resultado grande"
+
+
+def test_el_bucket_del_lago_esta_entre_los_recursos_del_permiso(recursos):
+    """`s3:GetBucketLocation` y `s3:ListBucket` son acciones de bucket: un ARN con `/prefijo/*`
+    no las cubre, y la politica quedaria aceptada por IAM sin servir de nada."""
+    for st in _politica_del_portal(recursos):
+        recursos_st = st.get("Resource")
+        recursos_st = recursos_st if isinstance(recursos_st, list) else [recursos_st]
+        if any("athena-results" in str(r) for r in recursos_st):
+            assert any(str(r).rstrip("/").endswith("}") or "/" not in str(r).split(":::")[-1]
+                       for r in recursos_st), "falta el ARN del bucket, sin prefijo"
+            return
+    raise AssertionError("no hay permiso sobre athena-results")
