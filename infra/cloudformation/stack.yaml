@@ -293,7 +293,7 @@ Resources:
       AlarmActions: [!Ref TemaOperacion]
 
   # ---------------------------------------------------------------------------
-  # (3) Rol de Glue: lee bronze/externo/* y silver/*; escribe silver/* y gold/*.
+  # (3) Rol de Glue: lee bronze/externo/*, landing/externo/* y silver/*; escribe silver/* y gold/*.
   # ---------------------------------------------------------------------------
   RolGlue:
     Type: AWS::IAM::Role
@@ -314,6 +314,7 @@ Resources:
                 Action: s3:GetObject
                 Resource:
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/bronze/externo/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/landing/externo/*   # lo que dejan los extractores (W21)
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/silver/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/gold/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/*

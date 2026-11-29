@@ -4,11 +4,9 @@ Qué mide: hasta dónde llega **una sola máquina** (escalado vertical, Lambda) 
 qué gana el **escalado horizontal** (Glue con 2 y con 5 trabajadores) sobre el
 mismo universo.
 
-Estado: **las filas de AWS están PENDIENTES DE EJECUCIÓN.** Requieren W11 (la
-primera corrida real del job de Gold), que a su vez espera W09 y los contratos
-de producción y gastos. Lo medido hasta hoy es la parte local, que está abajo
-con su fecha. Ninguna celda de este archivo lleva un número estimado: lo que no
-se corrió dice «pendiente».
+Estado: la mitad de Glue se midió en AWS el 29/11/2026 con `--modo escala` (sección 2). Las
+filas de Lambda y de GDELT quedan no cubiertas, con su evidencia en la sección 3. Lo local de
+la sección 1 usa la muestra sintética y solo verifica el procedimiento.
 
 ## 1. Medido: motor local, 26/11/2026
 
@@ -34,29 +32,59 @@ de la empresa; aquí el 1× es la muestra de 0.66 MB. No se pueden comparar las
 dos escalas ni presentar estas cifras como el resultado de la prueba del
 informe: son la verificación de que el procedimiento y la medición funcionan.
 
-## 2. Tabla 3.11 en AWS: no cubierta
+## 2. Tabla 3.11 en Glue: medido el 29/11/2026
 
-La seccion 3 explica por que, con la medicion que lo sostiene.
+`gold_job.py --modo escala` (`src/glue/escalabilidad.py`) toma Silver real (`compras_glp`,
+1 495 filas, y `ventas_detalle`, 12 011) y la multiplica dentro del clúster con un `crossJoin`
+contra `range(factor)`; no escribe copias en el lago. En cada factor corre el balance MapReduce
+de `mapreduce_sql` por las dos vías del curso, Spark SQL (`construir`, forzado con el formato
+`noop`) y RDD (`mapear_reducir_rdd().count()`), y compara los totales de kg. La salida es
+`gold/_escalabilidad/trabajadores=<n>/corrida=<UTC>.json`.
 
-| Datos | Tamaño | Motor | Resultado | Costo (US$) | Estado |
-|---|---|---|---|---|---|
-| Internos 1× | 114 MB | Lambda (3 GB) | duración y memoria máxima (línea REPORT) | 0.00 | pendiente |
-| Internos 10× | 1.14 GB | Lambda (10 GB) | duración y memoria máxima cerca de 10 240 MB | 0.00 | pendiente |
-| Internos 100× | 11.4 GB | Lambda (10 GB) | memoria o tiempo agotado | 0.00 | pendiente |
-| Internos 100× | 11.4 GB | Glue (2 y 5 trabajadores) | duración con 2 y con 5 | 0.15 | pendiente |
-| GDELT 2020 real | 2 a 7 GB comprimidos | Lambda (una función) | duración o tiempo agotado | 0.00 | pendiente |
-| GDELT 2020 real | 2 a 7 GB comprimidos | Spark: MapReduce en DataFrames (Glue, 5) | duración en la Spark UI | incluido | pendiente |
-| GDELT 2020 real | 2 a 7 GB comprimidos | Spark: misma lógica con RDD (Glue, 5) | duración frente a DataFrames | incluido | pendiente |
+Corridas FLEX, G.1X, lanzadas con
+`aws glue start-job-run --job-name costagas-gold-conciliacion --execution-class FLEX --worker-type G.1X --number-of-workers <n> --arguments '{"--modo":"escala","--trabajadores":"<n>","--factores":"1,10,100"}'`:
 
-Las dos últimas filas las cubre `src/glue/mapreduce_sql.py`, que ya tiene las
-dos versiones (`construir` en SQL y `mapear_reducir_rdd`) y una prueba que
-comprueba que dan los mismos totales; en AWS falta medir sus tiempos.
+| Trabajadores | Run ID | Paralelismo | Tiempo de corrida | DPU-s | Costo (US$) |
+|---:|---|---:|---:|---:|---:|
+| 2 | `jr_db587639a1f778d4869862e61fa502dec5c1b45214b4acfb75284896bdec6c0f` | 4 | 204 s | 283 | 0.022797 |
+| 5 | `jr_deef9252c265e5ebf143d59370684ab48f0f929bfde1c83db26d378c5b3f40de` | 16 | 155 s | 457 | 0.036814 |
 
-## 3. El procedimiento de AWS no corre: medido el 29/11/2026
+Segundos de cálculo medidos dentro del job (sin el arranque de FLEX):
 
-Se intento ejecutar la seccion 3 tal como estaba escrita. **No se puede**, y la causa no es de
-permisos ni de presupuesto: no existe la pieza que consume las replicas. Esto es un resultado
-medido, no un pendiente de esfuerzo.
+| Factor | Pares map | Grupos | SQL · 2 | RDD · 2 | SQL · 5 | RDD · 5 | Totales SQL = RDD |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 1× | 12 870 | 57 | 5.15 | 5.46 | 8.44 | 6.66 | sí, en las dos corridas |
+| 10× | 128 700 | 57 | 2.38 | 2.99 | 2.84 | 2.82 | sí |
+| 100× | 1 287 000 | 57 | 2.58 | 9.12 | 2.39 | 6.57 | sí |
+
+En los seis planes físicos de la vía SQL aparecen las cuatro etapas del patrón: `Project`/`Filter`,
+`HashAggregate` parcial (`partial_sum`), `Exchange hashpartitioning` y `HashAggregate` final por
+producto (`etapas_plan` del JSON; ADR 0029).
+
+Lectura:
+
+- En 100×, la vía RDD tarda 3.5 veces lo que la vía SQL con 2 trabajadores (9.12 s frente a 2.58 s)
+  y 2.7 veces con 5 (6.57 s frente a 2.39 s). Cada fila cruza el intérprete de Python en el `map`
+  y en el `reduce`; con DataFrames, Catalyst y Tungsten ejecutan el mismo plan en la JVM.
+- Pasar de 2 a 5 trabajadores bajó RDD en 100× un 28 % (9.12 a 6.57 s) y SQL un 7 % (2.58 a
+  2.39 s). Con 1.3 millones de pares la vía SQL ya está dominada por la coordinación (Amdahl):
+  más ejecutores no la aceleran. La corrida de 5 usó 1.61 veces las DPU-s de la de 2.
+- El 1× es el primer cálculo de cada corrida e incluye el calentamiento de la sesión, por eso
+  tarda más que 10×.
+- El 1× de esta prueba es Silver de compras y ventas detalle, no los 114 MB de la entrega
+  completa que nombra la Tabla 3.11.
+
+## 3. Filas no cubiertas de la Tabla 3.11
+
+| Fila | Evidencia | Consecuencia |
+|---|---|---|
+| Internos 1×, 10× y 100× en Lambda | `costagas-bronze-to-silver` no reconoce los nombres de las réplicas (detalle abajo) y no hay una función de medición en el stack | sin punto de quiebre medido de Lambda; la extrapolación de 1 395 MB no entra en la tabla |
+| GDELT 2020 en Lambda y en Glue | `landing/externo/gdelt/` no existe; la carga anual son unos 35 000 zip y la Lambda tiene 900 s (ver `bcrp_meses_en_castellano.md`) | la comparación DataFrames frente a RDD se midió sobre el balance interno, no sobre GDELT |
+
+### Réplicas en Lambda: intento del 29/11/2026
+
+Se intentó medir Lambda con las réplicas de la muestra subidas al lago. La función de Silver no
+las procesa porque sus nombres no coinciden con ningún contrato.
 
 ### Lo que si se midio, en local y gratis
 
@@ -78,43 +106,17 @@ sigue que el quiebre de una Lambda de 3 008 MB llegaria cerca de **1 395 MB de e
    devuelve **cero fuentes** para `ABA-02 Ordenes SCOP.csv`, `COM-19 Lineas de venta.csv`,
    `DIS-01 Vehiculos.csv` y `RED-02 Distribuidores.csv`, tambien con extension `.xlsx`. La
    funcion las devolveria como `sin_contrato` sin leer una fila, asi que no mediria nada.
-2. **Ningun job de Glue consume `sim/escala/`.** `costagas-gold-conciliacion` lee tablas de
-   Silver y Gold por el catalogo; sus tres modos no tienen entrada por ruta. Las dos ultimas
-   filas de la tabla (MapReduce en DataFrames frente a RDD) viven en `src/glue/mapreduce_sql.py`,
-   que opera sobre Gold, no sobre las replicas.
+2. **Ningún job de Glue lee `sim/escala/`.** Por eso la mitad de Glue se midió con `--modo
+   escala`, que multiplica Silver real dentro del clúster (sección 2).
 
 Las replicas se borraron del lago al terminar la comprobacion, asi que no dejan costo de
 almacenamiento. **Costo de este intento: US$ 0.00.** No llego a ejecutarse ninguna funcion ni
-ningun job.
+ningún job.
 
-### Que haria falta
-
-Un punto de entrada que lea una ruta del lago y corra la misma agregacion que mide
-`src/scaletest/replicar.py`, en los dos motores:
-
-- para la mitad de Lambda, una funcion de medicion propia, o que el contrato de la entrega
-  acepte los nombres del diccionario que usa la muestra;
-- para la mitad de Glue, un script y un `AWS::Glue::Job` en la plantilla con la ruta como
-  argumento.
-
-Es trabajo de implementacion, no de corrida, y cuesta aparte de los ~US$ 0.13 que costaria la
-medicion en si. **Mientras no exista, la mitad de AWS de la Tabla 3.11 queda no cubierta**, con
-esta medicion como evidencia.
-
-## 4. Capturas que faltan adjuntar
-
-Ninguna se puede tomar mientras la seccion 3 siga sin resolverse: son capturas de corridas
-que no llegan a ejecutarse.
-
-- `capturas/escala_lambda_1x_report.png` — línea REPORT de la invocación 1×.
-- `capturas/escala_lambda_10x_report.png` — ídem 10×, memoria cerca del límite.
-- `capturas/escala_lambda_100x_agotada.png` — la invocación que se agota.
-- `capturas/escala_glue_2_vs_5.png` — historial del job con las dos corridas.
-- `capturas/escala_sparkui_df_vs_rdd.png` — las dos etapas en la Spark UI.
-
-## 5. Nota de datos
+## 4. Nota de datos
 
 Las réplicas son datos **sintéticos para medir**, derivados de la muestra: cada
 copia desplaza placas y documentos para que las uniones sigan siendo válidas.
 No entran a Silver ni a Gold, no se publican como cifras del negocio y se borran
-al terminar. GDELT real sí alimenta el análisis.
+al terminar. La corrida de Glue de la sección 2 no usa estas réplicas: multiplica Silver real
+dentro del clúster y no escribe nada salvo el JSON de tiempos.

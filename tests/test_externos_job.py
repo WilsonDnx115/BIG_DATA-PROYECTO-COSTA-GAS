@@ -304,3 +304,10 @@ def test_ninguna_lectura_externa_usa_comodin_en_la_ruta():
     for archivo in ("src/glue/externos_job.py", "src/glue/interfaces.py"):
         codigo = Path(archivo).read_text(encoding="utf-8")
         assert "/*/*" not in codigo.replace("`bcrp/*/*.json`", ""), archivo
+
+
+def test_argumentos_acepta_lake_uri_en_mayusculas_como_lo_pasa_el_stack():
+    # stack.yaml declara --LAKE_URI; sin este alias el job caia en el lago local por defecto.
+    args = ext.argumentos(["--LAKE_URI", "s3://lago-del-stack", "--JOB_NAME", "x"])
+    assert args.lake_uri == "s3://lago-del-stack"
+    assert ext.argumentos(["--lake_uri", "s3://otro"]).lake_uri == "s3://otro"

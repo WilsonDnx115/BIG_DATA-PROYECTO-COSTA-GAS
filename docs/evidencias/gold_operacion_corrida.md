@@ -92,3 +92,21 @@ de cobertura que la primera corrida: no hay una ventana comun a los tres.
 
 **Este tramo de facturas ya no depende de las alertas historicas.** Si vuelve a cambiar el
 conjunto S12, hay que repetirlo otra vez.
+
+## Valores medidos de la segunda corrida
+
+Tramo `facturas`, sumas de la ventana 2022-02 a 2023-07 (18 meses), consulta agregada en Athena
+sobre `costagas_gold.fact_operacion`:
+
+| Medida | Numerador | Denominador | Valor |
+|---|---:|---:|---:|
+| `descuadres_misma_carga` | 96 | 96 | 1.000 |
+| `pagos_retenidos_a_tiempo` | 58 | 95 | 0.611 |
+| `retenciones_innecesarias` | 4 | 63 | 0.063 |
+| `precision_alertas` | 0 | 0 | sin valor: no hay alertas del modelo, S12 opera por regla |
+| `monto_retenido_soles` | — | — | no cubierto: la entrada no trae `monto_soles` de las facturas |
+| `tiempo_hasta_alerta_min` | — | — | no cubierto: la entrada no trae el registro de cargas |
+
+Los tramos `unidades` (2 066 460 kg en rojo de 75 295 635 kg bajo control, 2.7 %, y 54
+unidades-mes en rojo, 2020-01 a 2021-02) y `clientes` (461 ventas y 331 767 kg revisados) no
+dependen de S12 y quedaron iguales.

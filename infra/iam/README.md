@@ -52,7 +52,7 @@ Los crea `infra/cloudformation/stack.yaml`; no se crean a mano.
 | Rol | Lo asume | Lee | Escribe |
 |---|---|---|---|
 | `costagas-lambda-role` | Lambda `costagas-bronze-to-silver` | `bronze/interno/*`, la sal en Parameter Store | `silver/*` |
-| `costagas-glue-role` | Jobs de Glue `costagas-*` | `bronze/externo/*`, `silver/*`, `gold/*`, `scaletest/*`, el bucket de código | `silver/*`, `gold/*`, `sparkui/*` |
+| `costagas-glue-role` | Jobs de Glue `costagas-*` | `bronze/externo/*`, `landing/externo/*`, `silver/*`, `gold/*`, `scaletest/*`, el bucket de código | `silver/*`, `gold/*`, `sparkui/*` |
 
 ## Equivalencia con la ruta on-premise
 
