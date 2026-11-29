@@ -60,23 +60,62 @@ Por eso [`portal/app.js`](../../portal/app.js) calcula ahora el hash con `crypto
 antes de cada llamada y lo manda. El portal siempre va por HTTPS, así que `crypto.subtle` está
 disponible. Un GET sigue sin mandar nada.
 
-## Cómo repetirla
+## Estado: cerrado el 29/11/2026 (UTC), con una secuela
+
+Desplegado desde `main` (pila `costagas-trujillo`, `UPDATE_COMPLETE`), las mismas cuatro
+peticiones dan otra cosa:
+
+| # | Peticion | Antes | Ahora |
+|---|---|---|---|
+| 1 | `GET /index.html` | 200 | **200** |
+| 2 | `GET /api/estado`, sin cuerpo | 403 los dos permisos | **401** `falta la cabecera x-costagas-token o Authorization: Bearer` |
+| 3 | `POST /api/estado` con cuerpo, sin hash | 403 `InvalidSignatureException` | 403 `InvalidSignatureException` |
+| 4 | `POST /api/estado` con cuerpo **y** su `x-amz-content-sha256` | 403 los dos permisos | **401** `falta la cabecera ...` |
+
+**El 401 es la funcion ejecutandose y pidiendo el token.** Eso es lo que se buscaba: el OAC
+firma, Lambda autoriza y el codigo del portal responde. La fila 3 sigue en 403 **a proposito**:
+un cliente que manda cuerpo sin su hash no puede firmar bien, y `portal/app.js` siempre lo manda.
+
+Las cuatro rutas, con cuerpo y hash:
+
+| Ruta | Codigo |
+|---|---|
+| `/api/estado` | 401 |
+| `/api/kpis` | 401 |
+| `/api/revision` | 401 |
+| `/api/firmar` | **502** |
+
+## La secuela: `/api/firmar` daba 502 por pandas
+
+CloudWatch (`/aws/lambda/costagas-portal-firmar`, 2026-11-29 04:22 UTC):
+
+```text
+[ERROR] Runtime.ImportModuleError: Unable to import module 'src.portal.firmar':
+No module named 'pandas'
+```
+
+No es un problema de permisos ni de firma: la funcion **no llegaba a arrancar**. `firmar.py`
+queria la lista de extensiones de `contracts/_archivos.yaml` y la importaba desde
+`src.ingest.entrega`, que encadena `internos` -> `manifest` -> `lake_io` -> **pandas**. La Lambda
+de ingesta lleva la capa «AWS SDK for pandas»; las cuatro del portal no.
+
+Corregido extrayendo esas reglas a [`src/common/archivos.py`](../../src/common/archivos.py), que
+solo importa `yaml`. `src.ingest.entrega` las reexporta, asi que **siguen declaradas una sola
+vez**. [`tests/test_portal_sin_pandas.py`](../../tests/test_portal_sin_pandas.py) mide en un
+proceso aparte que ninguna de las cuatro funciones arrastre `pandas`, `pyarrow`, `awswrangler`,
+`numpy` ni `pyspark`: en local pandas esta instalado, asi que un import pesado anadido por
+descuido no rompe ninguna prueba y solo se ve como un 502 en produccion.
+
+**Pendiente de desplegar** ese arreglo. Se cerrara cuando `/api/firmar` responda 401 como las
+otras tres.
+
+## Como repetirla
 
 ```bash
 U=https://d1zqoo9nh9fg5e.cloudfront.net
-curl -s -o /dev/null -w "%{http_code}\n" "$U/index.html"              # 200
-curl -s -X POST "$U/api/estado" -d '{}'                               # InvalidSignatureException
 H=$(printf '{}' | sha256sum | cut -d' ' -f1)
-curl -s -X POST "$U/api/estado" -H "x-amz-content-sha256: $H" -d '{}' # los dos permisos
+for r in firmar estado kpis revision; do
+  curl -s -X POST "$U/api/$r" -H "x-amz-content-sha256: $H" -d '{}' -w " [%{http_code}]
+"
+done
 ```
-
-## Estado
-
-**El 403 sigue abierto.** Las dos correcciones están en el repositorio y probadas —`cfn-lint` sin
-hallazgos, `tests/test_portal_infra.py` con 28 casos— pero **no desplegadas**. Se dará por cerrado
-cuando, después del despliegue, la petición 4 devuelva 401 (la función pidiendo el token) en vez
-de 403, y las cuatro tarjetas del portal carguen con una sesión real.
-
-Lo que esta medición **sí** deja probado: la página estática se sirve bien por CloudFront, la firma
-del OAC funciona en cuanto el cliente manda el hash del cuerpo, y la causa que queda es un permiso
-declarado en la plantilla.

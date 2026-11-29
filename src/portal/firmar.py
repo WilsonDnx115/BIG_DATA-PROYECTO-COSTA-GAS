@@ -20,18 +20,13 @@ import re
 from pathlib import PurePosixPath
 
 from src.common import config
-from src.ingest.entrega import _reglas
+from src.common.archivos import extensiones
 from src.portal import manejar, usuario
 
 PREFIJO = "landing/interno/"
 VIGENCIA_S = 300
 METODO = "put_object"
 NOMBRE_SEGURO = re.compile(r"^[A-Za-z0-9 ()._-]{1,120}$")
-
-
-def extensiones() -> tuple[str, ...]:
-    """Las que declara el contrato de archivos; no hay una lista aparte aqui."""
-    return tuple(_reglas().get("extensiones", ()))
 
 
 def clave(nombre: str) -> str:
