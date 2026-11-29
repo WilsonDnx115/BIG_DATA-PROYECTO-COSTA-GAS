@@ -136,3 +136,34 @@ def test_el_token_viaja_en_su_propia_cabecera():
     assert f'"{CABECERA_TOKEN.title()}": token' in app or f'"{CABECERA_TOKEN}": token' in app
     # La otra se mantiene para quien llame a la funcion directamente.
     assert 'Authorization: "Bearer " + token' in app
+
+
+# --- lo medido el 28/11/2026 contra el portal desplegado ----------------------------------
+# Con el OAC puesto, el 403 dejo de ser uno y paso a ser dos causas distintas, las dos
+# reproducidas con curl (docs/evidencias/portal_403_medido_tras_el_oac.md):
+#   1. sin cuerpo -> «requires both the lambda:InvokeFunctionUrl and lambda:InvokeFunction»
+#   2. con cuerpo -> InvalidSignatureException, porque CloudFront no calcula el hash del cuerpo
+
+
+@pytest.mark.parametrize("funcion", FUNCIONES)
+def test_cloudfront_tiene_los_dos_permisos_de_invocacion(recursos, funcion):
+    """Lambda exige los dos: con uno solo responde 403 antes de ejecutar la funcion."""
+    permiso = recursos[f"PermisoInvocarPortal{RECURSOS[funcion]}"]["Properties"]
+
+    assert permiso["Action"] == "lambda:InvokeFunction"
+    assert permiso["Principal"] == "cloudfront.amazonaws.com"
+    assert "distribution/" in permiso["SourceArn"]
+    # `FunctionUrlAuthType` solo vale para InvokeFunctionUrl: CloudFormation rechaza la pila
+    # entera si se pone aqui (medido el 28/11/2026).
+    assert "FunctionUrlAuthType" not in permiso
+
+
+def test_el_navegador_manda_el_hash_del_cuerpo():
+    """CloudFront firma la peticion pero no calcula el hash del cuerpo: lo toma de la cabecera."""
+    app = APP_JS.read_text(encoding="utf-8")
+
+    assert 'CABECERA_HASH = "x-amz-content-sha256"' in app
+    assert 'digest("SHA-256"' in app
+    assert "function hashDelCuerpo" in app
+    # Un GET no lleva cuerpo y no necesita la cabecera.
+    assert 'typeof cuerpo !== "string"' in app

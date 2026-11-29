@@ -1304,6 +1304,17 @@ Resources:
       FunctionUrlAuthType: AWS_IAM
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
+  # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
+  PermisoInvocarPortalFirmar:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PortalFirmar
+      Principal: cloudfront.amazonaws.com
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
+
   PermisoUrlPortalEstado:
     Type: AWS::Lambda::Permission
     Properties:
@@ -1311,6 +1322,17 @@ Resources:
       FunctionName: !Ref PortalEstado
       Principal: cloudfront.amazonaws.com
       FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
+
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
+  # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
+  PermisoInvocarPortalEstado:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PortalEstado
+      Principal: cloudfront.amazonaws.com
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
   PermisoUrlPortalKpis:
@@ -1322,6 +1344,17 @@ Resources:
       FunctionUrlAuthType: AWS_IAM
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
+  # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
+  PermisoInvocarPortalKpis:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PortalKpis
+      Principal: cloudfront.amazonaws.com
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
+
   PermisoUrlPortalRevision:
     Type: AWS::Lambda::Permission
     Properties:
@@ -1329,6 +1362,17 @@ Resources:
       FunctionName: !Ref PortalRevision
       Principal: cloudfront.amazonaws.com
       FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
+
+  # Medido el 28/11/2026: con solo `lambda:InvokeFunctionUrl`, Lambda responde 403 «requires both
+  # the lambda:InvokeFunctionUrl and lambda:InvokeFunction permissions». Son dos permisos, y este
+  # segundo no lleva `FunctionUrlAuthType`: esa propiedad solo vale para InvokeFunctionUrl.
+  PermisoInvocarPortalRevision:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PortalRevision
+      Principal: cloudfront.amazonaws.com
       SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
   # (13) Validacion del detector de desvios (W19, informe 4.3 y Tabla 4.8h).
   #      Corre el codigo de Calidad (`src/sim/validacion.py`, AR06): calibra el

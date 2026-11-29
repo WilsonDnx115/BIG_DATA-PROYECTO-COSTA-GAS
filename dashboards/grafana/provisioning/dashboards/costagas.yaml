@@ -1,0 +1,15 @@
+# Carga las seis páginas desde la carpeta del repositorio, para una Grafana aprovisionada por
+# archivo. En Grafana Cloud se usa `dashboards/grafana/importar.sh`, que habla con la API.
+apiVersion: 1
+
+providers:
+  - name: costagas
+    orgId: 1
+    folder: Costa Gas
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 60
+    allowUiUpdates: false     # la fuente de verdad es el repositorio, no la interfaz
+    options:
+      path: /etc/grafana/provisioning/dashboards/costagas
+      foldersFromFilesStructure: false

@@ -417,9 +417,9 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W01** · crear_tablas solo con los DDL vigentes
-- [ ] **W02** · Lambda de ingesta de landing a Bronze
-- [ ] **W03** · funcion de ingesta en el stack
+- [x] **W01** · crear_tablas solo con los DDL vigentes
+- [x] **W02** · Lambda de ingesta de landing a Bronze, con manifiesto y SHA-256
+- [x] **W03** · funcion de ingesta en el stack, region us-east-2 (ADR 0011)
 
 *Frank · análisis y modelado*
 
@@ -442,19 +442,19 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B01**
-- [ ] **B02**
+- [x] **B01** · chore(equipo): CODEOWNERS por area, plantilla de PR y flujo de Git — [`ace192a`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/ace192a)
+- [x] **B02** · feat(tablero): base del tablero en Grafana con variables comunes — [`74aa582`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/74aa582) y [`1edbe88`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/1edbe88); las variables las comprueba `tests/test_tablero_paginas.py`
 
 ### 6.2 · Gold y demostración
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W04** · esqueleto del job de Gold con MERGE en Iceberg
-- [ ] **W05** · patron MapReduce en Spark SQL hacia gold/mr
-- [ ] **W06**
+- [x] **W04** · esqueleto del job de Gold con MERGE en Iceberg; Bronze a Silver con los cinco contratos
+- [x] **W05** · patron MapReduce en Spark SQL hacia gold/mr ([ADR 0029](docs/adr/0029-mapreduce-con-spark-sin-emr.md)); falta la evidencia del plan fisico en una corrida de Glue
+- [x] **W06** · fact_balance_planta, el balance de planta que alimenta los KPI 1 y 2
 - [ ] **W07**
-- [ ] **W08** · dimensiones del modelo estrella
-- [ ] **W09**
+- [x] **W08** · las seis dimensiones del modelo estrella, con dim_senal desde la Tabla 4.9
+- [ ] **W09** · DDL de Gold en Iceberg — **13 de las 15 tablas**; las nueve vistas estan desplegadas
 - [ ] **W10**
 - [ ] **W11**
 
@@ -473,20 +473,20 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B03**
-- [ ] **B04**
-- [ ] **B05**
-- [ ] **B06**
-- [ ] **B07**
-- [ ] **B08**
-- [ ] **B09**
+- [x] **B03** · feat(tablero): pagina Resumen con 5 KPI, semaforo y calidad — [`8190855`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/8190855) y etiquetas del KPI 1 en [`982df11`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/982df11); `resumen.sql` SUCCEEDED en Athena el 28/11 (`c419dcab-540b-46b6-a34e-903ade76cab5`, 7 244 B) ([consultas_tablero_medidas.md](docs/evidencias/consultas_tablero_medidas.md), segunda medición)
+- [x] **B04** · feat(tablero): pagina Balance y unidades — hecha por Anghelo en [`5ce5981`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/5ce5981); `balance_unidades.sql` SUCCEEDED en Athena el 28/11 ([consultas_tablero_medidas.md](docs/evidencias/consultas_tablero_medidas.md))
+- [x] **B05** · feat(tablero): pagina Bandeja de alertas — hecha por Anghelo en [`5ce5981`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/5ce5981); `bandeja.sql` SUCCEEDED en Athena el 28/11
+- [ ] **B06** · feat(tablero): pagina Mercado — hecha por Wilson en [`41ec2a9`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/41ec2a9); sin `[x]`: `mercado.sql` no figura entre las consultas medidas
+- [x] **B07** · feat(tablero): pagina Semaforo de unidades — hecha por Anghelo en [`5ce5981`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/5ce5981); `semaforo.sql` SUCCEEDED en Athena el 28/11
+- [x] **B08** · feat(athena): vista de revision ciega sin puntaje ni probabilidad — [`dca5324`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/dca5324); desplegada con `crear_tablas --solo vistas` el 28/11 (`5239e226-da01-4983-a4f6-4b58af8c0c03`) ([consultas_tablero_medidas.md](docs/evidencias/consultas_tablero_medidas.md), segunda medición)
+- [x] **B09** · feat(tablero): pagina Revision ciega — creada por Wilson en [`41ec2a9`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/41ec2a9); sobre `v_revision_ciega` en [`af3d775`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/af3d775); `revision_ciega.sql` SUCCEEDED en Athena el 28/11 (`69b98327-fea8-4c3a-b880-9eb43f34d72e`, 1 295 B) y sin `puntaje`, `probabilidad` ni `grado_evidencia` ([consultas_tablero_medidas.md](docs/evidencias/consultas_tablero_medidas.md), segunda medición)
 
 ### 6.3 · Aprendizaje automático
 
 *Wilson · ingeniería de datos*
 
 - [ ] **W12**
-- [ ] **W13** · registro de modelos S12 con vigente.json
+- [x] **W13** · registro de modelos S12 con vigente.json en gold/_modelos/
 - [ ] **W14**
 - [ ] **W15**
 
@@ -519,7 +519,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 - [ ] **W16**
 - [ ] **W17**
 - [ ] **W18**
-- [ ] **W19**
+- [x] **W19** · Lambda costagas-validacion-detector y rol costagas-sim-role, acotados a sim/
 
 *Frank · análisis y modelado*
 
@@ -527,42 +527,42 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B10**
-- [ ] **B11**
-- [ ] **B12**
-- [ ] **B13**
-- [ ] **B14**
-- [ ] **B15**
-- [ ] **B16**
-- [ ] **B17**
+- [x] **B10** · feat(portal): estructura y estilos de la pagina del portal — [`6822599`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/6822599); la página publicada en CloudFront sirve sus archivos con 200 ([portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md))
+- [x] **B11** · feat(portal): inicio de sesion SRP con Cognito — [`e7a8a52`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/e7a8a52); inicio de sesión y cambio de contraseña obligatorio comprobados en el portal publicado el 28/11 ([portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md))
+- [ ] **B12** · feat(portal): subida con URL prefirmada y estado por capa — hecha por Anghelo en [`757a7f2`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/757a7f2); sin `[x]`: las funciones del portal publicado responden 403 y la corrección (ADR 0032) no está desplegada
+- [ ] **B13** · feat(portal): resumen de KPI y formulario de revision — KPI de Anghelo en [`757a7f2`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/757a7f2); formulario en [`7c9d6de`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/7c9d6de) (`tests/test_portal_revision.py`); sin `[x]`: las funciones del portal publicado responden 403 y la corrección (ADR 0032) no está desplegada
+- [x] **B14** · docs(guias): guia de uso del portal y del tablero — [`aaf6d9e`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/aaf6d9e); cada KPI con su responsable de la Tabla 4.10 (`docs/guias/guia_usuario.md`)
+- [x] **B15** · docs(validacion): protocolo de la validacion documental ciega — [`9e7982f`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/9e7982f); niveles 1 a 3 alineados con `revision.py` por Frank en [`754ac94`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/754ac94)
+- [ ] **B16** · feat(reportes): seguimiento semanal del KPI 5 — [`fdfc22a`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/fdfc22a) (`tests/test_kpi5.py`); sin `[x]`: no se corrió en Athena, porque el perfil de gobierno espera la política corregida (`pedido_al_titular.md`, punto 1)
+- [x] **B17** · feat(controles): plantilla del correo del semaforo diario — [`2715086`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/2715086); `tests/test_plantilla_semaforo.py` pasa
 
 ### 6.5 · Externos, portal y CD
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W20**
-- [ ] **W21**
+- [x] **W20** · los cinco extractores externos en Lambda
+- [x] **W21** · job de fuentes externas: GDELT, LDA de temas y mercado_mes
 - [ ] **W22** · portal y tablero — dos paginas: `portal/index.html` carga datos y ve el estado por capa, `portal/tablero.html` muestra los nueve paneles con filtros de anio, mes y rol y refresco automatico, leyendo Gold por la funcion `kpis` (lista cerrada de vistas). Las funciones pasan a servirse por CloudFront con OAC ([ADR 0032](docs/adr/0032-funciones-del-portal-por-cloudfront-con-oac.md)), que es la correccion propuesta al 403 medido en [portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md). **Falta desplegar y medirlo**: probado en local con respuestas simuladas ([tablero_web_prueba_local.md](docs/evidencias/tablero_web_prueba_local.md)), no en AWS.
 - [ ] **W23** · despliegue continuo con OIDC y aprobacion — `cd.yml` crea el change set, espera la aprobacion del environment `produccion` y luego **publica las tres cosas**: el zip del codigo, el codigo de las doce funciones y el portal, con los mismos scripts que `deploy.sh` (`infra/scripts/empaquetar_codigo.sh` y `publicar_portal.sh`). **Falta** que el titular cargue `AWS_ROL_DESPLIEGUE`, `COSTAGAS_CORREO1`, la variable `PROYECTO_SUFIJO` y cree el environment ([pedido_al_titular.md](docs/coordinacion/pedido_al_titular.md) §4); hasta entonces el flujo corre pruebas y cfn-lint y se detiene sin desplegar.
 
 *Anghelo · calidad y documentación*
 
 - [x] **A20** · docs: tecnicas de ingenieria con archivo y linea
-- [ ] **A21** · docs(evidencias): plan de pruebas del sistema ejecutado — espera la carga inicial a S3 (W09); el estado de los contratos con sus filas efectivas ya esta en contracts/README.md, medido en local
+- [x] **A21** · docs(evidencias): estado, fecha de verificación y evidencia por fila de la Tabla 2.9; las pruebas no ejecutadas conservan su bloqueo y responsable
 - [x] **A22** · docs: diccionario de datos de Gold
 
 *Bruno · coordinación*
 
-- [ ] **B18**
-- [ ] **B19**
-- [ ] **B20**
-- [ ] **B21**
+- [x] **B18** · docs(coordinacion): acuerdo de los tres puntos de control con gerencia — [`efb4614`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/efb4614); la conformidad de la gerencia no está registrada en el documento
+- [x] **B19** · docs(coordinacion): actas y cronograma del cierre — [`25a697b`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/25a697b)
+- [ ] **B20** · test(portal): pruebas del portal publicado — espera el despliegue de la corrección del 403 (W22) y B13
+- [ ] **B21** · docs(evidencias): capturas del tablero — espera B08 y B09 y la conexión de Grafana con Athena
 
 ### 6.6 · Resultados y cierre
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W24**
+- [ ] **W24** · prueba de escalabilidad (Tabla 3.11) — medida en local; **faltan las filas de AWS**
 
 *Frank · análisis y modelado*
 
@@ -580,9 +580,9 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B22**
-- [ ] **B23**
-- [ ] **B24**
+- [ ] **B22** · docs(sustentacion): guion de la demostracion — espera B20 y B21
+- [ ] **B23** · docs(sustentacion): estructura de la presentacion — espera F24 y A24
+- [ ] **B24** · chore(entrega): revision final del repositorio — espera todo lo anterior
 
 ---
 

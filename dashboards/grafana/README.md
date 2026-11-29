@@ -15,16 +15,40 @@ Cada página se versiona como un JSON exportado de Grafana en esta carpeta.
 | `06_revision_ciega.json` | Revisión ciega | B09 | en el repositorio; se llena cuando haya alertas del mes elegido |
 
 **Las seis consultas se corrieron en Athena el 28/11/2026** y su dato escaneado está en
-[`docs/evidencias/consultas_tablero_medidas.md`](../../docs/evidencias/consultas_tablero_medidas.md).
-Lo que no se ha probado todavía es el render en Grafana, que necesita la cuenta. `tests/test_tablero_paginas.py` comprueba
-su forma sin conectarse: que cada página haga una sola consulta, que sus columnas existan en la
-vista que consulta, que filtre por `anio` y que no pida columnas de persona. Lo que falta es correr
-cada consulta en Athena y anotar su «Data scanned», que hoy el perfil de gobierno no puede hacer
-porque el perfil de gobierno todavía no puede consultar en Athena. **No es por falta de
-`s3:PutObject` sobre `athena-results/`**, como se anotó al principio: ese permiso ya estaba. Falta
-que el titular aplique `infra/iam/costagas-gobierno.json`, que corrige una condición de prefijo
-que dejaba denegados `s3:ListBucket` y `s3:GetBucketLocation`
-([diagnóstico](../../docs/evidencias/permisos_athena_gobierno.md)).
+[`docs/evidencias/consultas_tablero_medidas.md`](../../docs/evidencias/consultas_tablero_medidas.md);
+`resumen.sql` y `revision_ciega.sql` se volvieron a medir esa noche, después de que B03 y B09 las
+cambiaran. Las nueve vistas de Gold están desplegadas, `v_revision_ciega` incluida.
+
+**Lo que no se ha probado es el render en Grafana**, y eso necesita la cuenta. `tests/test_tablero_paginas.py`
+comprueba sin conectarse lo que dice cada página —una sola consulta, columnas que existen en la
+vista, filtro por `anio`, ninguna columna de persona— y `tests/test_tablero_importable.py`
+comprueba que el paquete sea importable: uid que no chocan, origen de datos por variable y ningún
+secreto dentro del JSON.
+
+Queda pendiente del titular aplicar `infra/iam/costagas-gobierno.json`, que corrige una condición
+de prefijo que deja denegados `s3:ListBucket` y `s3:GetBucketLocation` al perfil de gobierno
+([diagnóstico](../../docs/evidencias/permisos_athena_gobierno.md)). **No es por falta de
+`s3:PutObject`** sobre `athena-results/`, como se anotó al principio: ese permiso ya estaba. Las
+mediciones de arriba se hicieron con el perfil de ingeniería de datos, que sí consulta.
+
+## Importar las seis páginas
+
+Una vez que exista la cuenta y el origen de datos de Athena, las seis se suben en un comando:
+
+```bash
+GRAFANA_URL=https://<su-instancia>.grafana.net GRAFANA_TOKEN=<token de servicio con escritura de tableros>   ./dashboards/grafana/importar.sh
+```
+
+- Actualiza cada página por su `uid`, así que correrlo dos veces no deja copias.
+- Avisa si no encuentra un origen de datos de Athena: las páginas se verían vacías.
+- `--validar` comprueba que los seis JSON estén y sean válidos **sin subir nada ni pedir token**.
+- El token va por el entorno, nunca como argumento: un argumento queda en el historial del shell.
+  No se versiona, no se imprime y no entra en ningún JSON.
+
+Para una Grafana propia (local o en contenedor) en vez de Grafana Cloud, están los archivos de
+aprovisionamiento en `provisioning/`: el origen de datos lee sus claves del entorno del proceso y
+las páginas se cargan desde esta carpeta, con `allowUiUpdates: false` porque la fuente de verdad
+es el repositorio.
 
 Las consultas de cada página están también en `sql/athena/tablero/`, para correrlas y medirlas en Athena.
 

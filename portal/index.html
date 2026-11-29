@@ -87,11 +87,52 @@
         <a href="tablero.html">tablero</a>.</p>
     </section>
 
-    <!-- 5. Revisión (B13): formulario de la validación documental ciega, abierto desde #revision/<id>. -->
+    <!-- 5. Revisión (B11 v2): formulario de la validación documental ciega, abierto desde
+         #revision/<id_alerta> (enlace de la página «Revisión ciega» de Grafana). Las opciones son las
+         mismas que valida src/portal/revision.py; protocolo en docs/validacion/protocolo_ciego.md. -->
     <section class="tarjeta" id="revision" aria-labelledby="titulo-revision" hidden>
       <h2 id="titulo-revision">Revisión</h2>
-      <p class="ayuda">Revisión ciega: la alerta se muestra sin probabilidad, puntaje ni grado de evidencia del modelo.</p>
-      <div id="contenedor-revision"></div>
+      <p class="ayuda">Revisión ciega: la alerta se registra sin probabilidad, puntaje ni grado de evidencia
+        del modelo. El revisor no se escribe: se toma de tu sesión. Cada envío agrega una fila; una
+        corrección es un envío nuevo, nunca una edición.</p>
+      <form id="form-revision" novalidate>
+        <label for="campo-alerta">Alerta (id_alerta)</label>
+        <input id="campo-alerta" name="id_alerta" type="text" maxlength="64"
+               pattern="[A-Za-z0-9_\-]{1,64}" autocomplete="off" required>
+
+        <fieldset class="opciones">
+          <legend>Estado</legend>
+          <label><input type="radio" name="estado" value="confirmada" required> Confirmada: el segundo registro muestra la discrepancia</label>
+          <label><input type="radio" name="estado" value="descartada"> Descartada: los documentos coinciden</label>
+        </fieldset>
+
+        <label for="campo-causa">Causa</label>
+        <select id="campo-causa" name="causa" required>
+          <option value="">Elige la causa</option>
+          <option value="digitacion">Digitación</option>
+          <option value="pago_tardio">Pago tardío</option>
+          <option value="entrega_parcial">Entrega parcial</option>
+          <option value="nota_credito">Nota de crédito</option>
+          <option value="sustraccion_confirmada">Sustracción confirmada (solo nivel 3)</option>
+          <option value="sin_explicar">Sin explicar</option>
+        </select>
+
+        <label for="campo-nivel">Nivel de evidencia (Tabla 4.8f)</label>
+        <select id="campo-nivel" name="nivel_evidencia" required>
+          <option value="">Elige el nivel</option>
+          <option value="1">1 · Indicio: lo marcó el sistema</option>
+          <option value="2">2 · Descuadre confirmado: factura, pago y orden SCOP</option>
+          <option value="3">3 · Pérdida atribuida: verificada en campo (pesaje, SCOP y ruta)</option>
+        </select>
+
+        <label for="campo-nota">Nota (opcional, hasta 500 caracteres, sin datos personales)</label>
+        <textarea id="campo-nota" name="nota" maxlength="500"
+                  placeholder="Qué documentos comparaste y qué mostraron"></textarea>
+
+        <button type="submit" class="boton" id="boton-revision">Registrar revisión</button>
+      </form>
+      <p class="error" id="error-revision" role="alert" hidden></p>
+      <p class="ayuda" id="texto-revision" aria-live="polite"></p>
     </section>
   </main>
 

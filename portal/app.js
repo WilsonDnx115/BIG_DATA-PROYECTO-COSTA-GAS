@@ -199,6 +199,33 @@
 
   // --- llamadas a las funciones del portal ---------------------------------------------
 
+  var CABECERA_HASH = "x-amz-content-sha256";
+
+  function aHex(bytes) {
+    return Array.prototype.map.call(new Uint8Array(bytes), function (b) {
+      return ("0" + b.toString(16)).slice(-2);
+    }).join("");
+  }
+
+  /**
+   * SHA-256 del cuerpo, en hexadecimal, o `null` si no hay cuerpo.
+   *
+   * CloudFront firma cada peticion al origen con SigV4 (OAC, ADR 0032) pero **no calcula el
+   * hash del cuerpo**: lo toma de esta cabecera. Sin ella, un POST con cuerpo llega a Lambda
+   * con una firma que no cuadra y responde 403 InvalidSignatureException, medido el 28/11/2026
+   * (docs/evidencias/portal_403_medido_tras_el_oac.md). Un GET no necesita nada.
+   */
+  function hashDelCuerpo(cuerpo) {
+    if (typeof cuerpo !== "string" || !cuerpo) { return Promise.resolve(null); }
+    if (!window.crypto || !window.crypto.subtle) {
+      // Solo pasa fuera de HTTPS; el portal siempre va por HTTPS.
+      return Promise.reject(new Error("este navegador no puede firmar la peticion"));
+    }
+    return window.crypto.subtle
+      .digest("SHA-256", new TextEncoder().encode(cuerpo))
+      .then(aHex);
+  }
+
   /**
    * Llama a una función del portal (firmar, estado, kpis o revision) con el token.
    * `ruta` se agrega a la URL de la función (por ejemplo "?semana=48"); `opciones` son las de fetch.
@@ -219,7 +246,10 @@
       });
       o.credentials = "omit";
       o.cache = "no-store";
-      return fetch(url, o);
+      return hashDelCuerpo(o.body).then(function (hash) {
+        if (hash) { o.headers[CABECERA_HASH] = hash; }
+        return fetch(url, o);
+      });
     }
 
     return tokenVigente()
@@ -237,6 +267,116 @@
         if (!sesion) { cerrarSesion("Inicia sesión para continuar."); }
         throw err;
       });
+  }
+
+  // --- formulario de revisión ciega (B11 v2) ---------------------------------------------
+  //
+  // Las listas son las de src/portal/revision.py (la función rechaza cualquier otra cosa y
+  // tests/test_portal_revision.py comprueba que coincidan). Aquí se validan antes de enviar para
+  // que el revisor vea el error en el momento, no para reemplazar la validación de la función.
+
+  var CAUSAS = ["digitacion", "pago_tardio", "entrega_parcial", "nota_credito",
+                "sustraccion_confirmada", "sin_explicar"];
+  var ESTADOS = ["confirmada", "descartada"];
+  var NIVELES = [1, 2, 3];                       // Tabla 4.8f
+  var NIVEL_SUSTRACCION = 3;
+  var NOTA_MAXIMA = 500;
+  var ID_ALERTA = /^[A-Za-z0-9_-]{1,64}$/;
+
+  /**
+   * Valida una revisión con las mismas reglas que revision.py. Devuelve
+   * { ok: true, cuerpo } con el cuerpo listo para enviar, o { ok: false, error }.
+   * El cuerpo nunca lleva el revisor: la función lo toma del token.
+   */
+  function validarRevision(datos) {
+    var d = datos || {};
+    var id = String(d.id_alerta || "").trim();
+    if (!ID_ALERTA.test(id)) { return { ok: false, error: "El id de la alerta solo admite letras, números, guion y guion bajo (hasta 64)." }; }
+    if (ESTADOS.indexOf(d.estado) < 0) { return { ok: false, error: "Elige si la alerta queda confirmada o descartada." }; }
+    if (CAUSAS.indexOf(d.causa) < 0) { return { ok: false, error: "Elige una de las seis causas." }; }
+    var nivel = parseInt(d.nivel_evidencia, 10);
+    if (NIVELES.indexOf(nivel) < 0) { return { ok: false, error: "Elige el nivel de evidencia: 1, 2 o 3." }; }
+    if (d.causa === "sustraccion_confirmada" && nivel !== NIVEL_SUSTRACCION) {
+      return { ok: false, error: "«Sustracción confirmada» solo existe en el nivel 3, verificado en campo." };
+    }
+    var nota = String(d.nota || "").trim();
+    if (nota.length > NOTA_MAXIMA) { return { ok: false, error: "La nota admite hasta 500 caracteres." }; }
+    if (nota.indexOf("'") >= 0 || nota.indexOf("--") >= 0) {
+      return { ok: false, error: "La nota no admite comillas simples ni «--»." };
+    }
+    var cuerpo = { id_alerta: id, estado: d.estado, causa: d.causa, nivel_evidencia: nivel };
+    if (nota) { cuerpo.nota = nota; }
+    return { ok: true, cuerpo: cuerpo };
+  }
+
+  function errorRevision(texto) {
+    var nodo = $("error-revision");
+    if (!nodo) { return; }
+    nodo.textContent = texto || "";
+    nodo.hidden = !texto;
+  }
+
+  /** Abre el formulario con la alerta de #revision/<id_alerta>, si la hay. */
+  function abrirRevisionDesdeHash() {
+    var partes = (location.hash || "").split("/");
+    if (partes[0] !== "#revision" || !partes[1] || !$("campo-alerta")) { return; }
+    var id = decodeURIComponent(partes[1]);
+    if (!ID_ALERTA.test(id)) { errorRevision("El enlace trae un id de alerta no válido."); return; }
+    $("campo-alerta").value = id;
+    errorRevision("");
+    $("texto-revision").textContent = "";
+    var seccion = $("revision");
+    if (seccion && !seccion.hidden) { seccion.scrollIntoView(); }
+  }
+
+  function datosDelFormulario(form) {
+    var marcado = form.querySelector('input[name="estado"]:checked');
+    return {
+      id_alerta: form.elements.id_alerta.value,
+      estado: marcado ? marcado.value : "",
+      causa: form.elements.causa.value,
+      nivel_evidencia: form.elements.nivel_evidencia.value,
+      nota: form.elements.nota.value
+    };
+  }
+
+  function enviarRevision(evento) {
+    evento.preventDefault();
+    var form = evento.target;
+    var v = validarRevision(datosDelFormulario(form));
+    if (!v.ok) { errorRevision(v.error); return; }
+    errorRevision("");
+    var boton = $("boton-revision");
+    boton.disabled = true;
+    $("texto-revision").textContent = "Registrando…";
+    llamar("revision", "", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(v.cuerpo)
+    }).then(function (r) {
+      return r.json().then(function (datos) {
+        if (!r.ok) { throw new Error(datos && datos.error ? datos.error : "error " + r.status); }
+        return datos;
+      });
+    }).then(function (datos) {
+      $("texto-revision").textContent = "Revisión registrada para " + datos.id_alerta + " (" +
+        datos.estado + ", nivel " + datos.nivel_evidencia + "). Una corrección se registra con un envío nuevo.";
+      form.reset();
+    }).catch(function (err) {
+      $("texto-revision").textContent = "";
+      errorRevision("No se registró: " + (err && err.message ? err.message : "error desconocido"));
+    }).then(function () { boton.disabled = false; });
+  }
+
+  function prepararRevision() {
+    var form = $("form-revision");
+    if (!form) { return; }
+    form.addEventListener("submit", enviarRevision);
+    window.addEventListener("hashchange", abrirRevisionDesdeHash);
+    document.addEventListener("portal:sesion", function (e) {
+      if (e.detail && e.detail.conectado) { abrirRevisionDesdeHash(); }
+    });
+    abrirRevisionDesdeHash();
   }
 
   // --- arranque -------------------------------------------------------------------------
@@ -265,6 +405,7 @@
     $("form-sesion").addEventListener("submit", iniciarSesion);
     $("form-clave-nueva").addEventListener("submit", guardarClaveNueva);
     $("boton-salir").addEventListener("click", function () { cerrarSesion(""); });
+    prepararRevision();
     recuperarSesion();
   }
 
@@ -273,7 +414,8 @@
     cerrarSesion: cerrarSesion,
     conectado: function () { return !!sesion; },
     usuario: function () { return sesion ? sesion.getIdToken().decodePayload()["cognito:username"] : null; },
-    mostrarAviso: mostrarAviso
+    mostrarAviso: mostrarAviso,
+    validarRevision: validarRevision
   };
 
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", arrancar); }
