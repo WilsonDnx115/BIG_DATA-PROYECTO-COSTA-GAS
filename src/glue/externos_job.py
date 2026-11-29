@@ -93,7 +93,8 @@ SQL_REDUCE_GDELT = """
 def argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     """Argumentos del job. Ignora los que agrega Glue (--JOB_NAME y demas)."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--lake_uri", default=config.LAKE_URI)
+    # El stack pasa --LAKE_URI (como la variable de entorno); se aceptan las dos formas.
+    p.add_argument("--lake_uri", "--LAKE_URI", dest="lake_uri", default=config.LAKE_URI)
     p.add_argument("--catalogo", default=iceberg.CATALOGO)
     p.add_argument("--k", type=int, default=K_TEMAS, help="numero de temas de LDA")
     args, _ = p.parse_known_args(argv)
