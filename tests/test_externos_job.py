@@ -277,3 +277,30 @@ def test_ejecutar_sin_ninguna_fuente_no_escribe_nada(spark, lago):
     assert resumen["escrito"] == []
     assert "gdelt" in resumen["sin_cobertura"]
     assert "texto" in resumen["sin_cobertura"]
+
+
+def test_lector_recorre_la_carpeta_sin_comodin_en_la_ruta():
+    """Un comodín en la ruta hacía que Glue leyera cero archivos sin fallar."""
+    from src.glue import externos_job
+
+    class Lector:
+        def __init__(self):
+            self.opciones = {}
+
+        def option(self, clave, valor):
+            self.opciones[clave] = valor
+            return self
+
+    class Spark:
+        read = Lector()
+
+    lector = externos_job.lector(Spark(), "*.json")
+    assert lector.opciones == {"recursiveFileLookup": "true", "pathGlobFilter": "*.json"}
+
+
+def test_ninguna_lectura_externa_usa_comodin_en_la_ruta():
+    from pathlib import Path
+
+    for archivo in ("src/glue/externos_job.py", "src/glue/interfaces.py"):
+        codigo = Path(archivo).read_text(encoding="utf-8")
+        assert "/*/*" not in codigo.replace("`bcrp/*/*.json`", ""), archivo

@@ -14,7 +14,22 @@ venta), resolución diaria. Consumidores: interfaz `tc` del WP 0.8 (`src/glue/in
    (consulta a `.../PD04640PD/json/2022-01-03/2022-01-04`). El patrón `dd.MMM.yy` de Spark solo
    reconoce las abreviaturas inglesas y dejaba nulos enero, abril, agosto, setiembre y diciembre.
 
+3. **Lectura en Glue.** Con el archivo histórico ya en el lago, la corrida `evento`
+   `jr_8c4035d43e08d36e8abfd3d55b788d3e7a7efb449d92d6525552dda28e74f643` registró
+   `[modelo_factura] tc: 0 dias, None a None` y el aviso de Spark «The directory
+   s3://…/bcrp/fecha_carga=2024-12-31/PD04640PD__2016-01-01__2024-12-31.json was not found».
+   La ruta con comodín (`bcrp/*/*.json`) se resolvía al archivo y Spark lo listaba como carpeta:
+   la lectura devolvía cero filas sin fallar. Las cinco lecturas externas usaban el mismo
+   patrón (BCRP dos veces, GDELT, Facilito y YouTube), y por eso `mercado_mes` quedó vacía.
+   Tras esa corrida, `modelo_factura` tenía `desvio_tc` en 0 de 621 facturas etiquetadas y S6
+   solo disparaba `tipo_cambio_igual_a_1` (508 alertas).
+
 ## Corrección
+
+- `externos_job.lector` lee la carpeta de la fuente con `recursiveFileLookup` y filtra el nombre
+  con `pathGlobFilter`; lo usan las cinco lecturas. Pruebas:
+  `test_lector_recorre_la_carpeta_sin_comodin_en_la_ruta` y
+  `test_ninguna_lectura_externa_usa_comodin_en_la_ruta`.
 
 - `externos_job.fecha_bcrp` interpreta `dd.Mmm.yy` con las abreviaturas castellanas e inglesas
   (`MESES_BCRP`); lo que no tiene esa forma, como `n.d.`, queda nulo y se descarta. La usan

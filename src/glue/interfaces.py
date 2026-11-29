@@ -86,8 +86,8 @@ def tipo_cambio(spark, lake_uri: str | None = None):
     """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
-    crudo = (spark.read.option("multiLine", "true").schema(ESQUEMA_BCRP)
-             .json(f"{externos_job.ruta_fuente('bcrp', lake_uri)}/*/*.json"))
+    crudo = (externos_job.lector(spark, "*.json").option("multiLine", "true").schema(ESQUEMA_BCRP)
+             .json(externos_job.ruta_fuente('bcrp', lake_uri)))
     return (crudo.select(F.explode("periods").alias("p"))
             .select(externos_job.fecha_bcrp("p.name").alias("fecha"),
                     F.col("p.values")[0].cast("double").alias("tc_oficial"))
