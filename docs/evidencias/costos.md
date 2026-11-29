@@ -35,7 +35,31 @@ la tarifa STANDARD a las corridas FLEX sobrestimaría el gasto.
 - El 2026-11-28 se invocó una vez `costagas-extractor-bcrp` de forma síncrona. Lambda devolvió
   `StatusCode=200` sin error de función y escribió el objeto bajo `landing/externo/bcrp/`; costo
   marginal esperado: US$ 0.00.
-- La consulta Athena del control S12 escaneó 13 265 bytes; a US$ 5/TB, el costo redondea a
-  US$ 0.000000.
+- La consulta Athena del control S12 escaneó 13 265 bytes. Su importe por bytes es US$ 0.000000067;
+  aplicando el mínimo facturable de 10 MB a US$ 5/TB, el costo calculado es US$ 0.000050.
+- El 2026-11-29 se ejecutaron cuatro consultas agregadas para la evidencia de `fact_serie` y un
+  sondeo inicial de esquema. Athena reportó 40 056 bytes escaneados en total (4 650 + 6 159 +
+  10 147 + 10 452 + 8 648). Al mínimo facturable de 10 MB por consulta y US$ 5/TB, el costo
+  calculado redondea a **US$ 0.000250**; no se obtuvo una línea de facturación de Cost Explorer
+  para aislar este importe. IDs: `1a1ab746-d137-410d-9018-
+  a474e4687db8` (sondeo), `14997460-c77d-44a4-86cf-6fd352fa8e80`,
+  `62382ff4-2850-4b44-bfa1-8cbbc4db82a9`, `a87694f8-a73a-42b6-ba2b-b46e7152847c` y
+  `8063de08-441e-47ab-b346-271b873bb340`.
 - Las corridas A4–A9 generan los importes individuales que se agregan aquí junto con el costo total
   de Cost Explorer, el costo de operación por entrega y el costo total de desarrollo/pruebas.
+
+## Cierre autónomo del 28–29/11/2026
+
+| Medida | Resultado | Base |
+|---|---:|---|
+| Corridas nuevas de Glue | 0 | No se lanzó ningún job en esta sesión. |
+| DPUSeconds nuevos | 0 | No se lanzó ningún job en esta sesión. |
+| Costo nuevo de Glue | US$ 0.000000 | Sin ejecución Glue. |
+| Consultas Athena de T9 y sondeo | 5; 40 056 bytes | `get-query-execution`, IDs listados arriba. |
+| Costo calculado Athena de T9 y sondeo | US$ 0.000250 | Mínimo de 10 MB × 5 consultas × US$ 5/TB. |
+| Glue histórico acumulado | US$ 0.304289; 2 986 DPUSeconds | Diez corridas hasta el 28/11, según la tabla de este archivo. |
+| Desarrollo/pruebas cuantificado | US$ 0.304589 | Glue histórico + consulta S12 (US$ 0.000050) + Athena T9 (US$ 0.000250). No incluye almacenamiento, escrituras S3 ni cambios de Lambda/CloudFront del intento de despliegue. |
+| Costo de operación por entrega | no cubierto | T3–T8 no se ejecutaron; no se midió una entrega completa en esta sesión. |
+
+El costo de Athena es un cálculo con el mínimo de facturación, no un importe aislado de Cost Explorer.
+No se consultó Cost Explorer para los cargos de almacenamiento y despliegue.
