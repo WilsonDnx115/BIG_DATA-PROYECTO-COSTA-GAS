@@ -1,0 +1,394 @@
+{
+  "title": "Costa Gas · Revision ciega",
+  "uid": "costagas-revision-ciega",
+  "description": "Alertas del mes en orden aleatorio, sin probabilidad, puntaje ni grado de evidencia (informe v18, Tabla 4.11). El orden y las ausencias son el metodo.",
+  "tags": [
+    "costagas",
+    "revision",
+    "control-interno"
+  ],
+  "timezone": "America/Lima",
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-12M",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Formulario de revision del portal",
+      "type": "link",
+      "icon": "external link",
+      "url": "https://d1zqoo9nh9fg5e.cloudfront.net/#revision",
+      "targetBlank": true,
+      "tooltip": "El veredicto se registra en el portal, no en Grafana"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "ds_athena",
+        "label": "Origen de datos",
+        "description": "Origen Amazon Athena (AwsDataCatalog, costagas_gold, workgroup costagas-wg, us-east-2).",
+        "type": "datasource",
+        "query": "grafana-athena-datasource",
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "current": {},
+        "options": [],
+        "refresh": 1,
+        "regex": ""
+      },
+      {
+        "name": "anio",
+        "label": "Año",
+        "description": "Años presentes en dim_tiempo. Por defecto, el más reciente.",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-athena-datasource",
+          "uid": "${ds_athena}"
+        },
+        "query": {
+          "refId": "anio",
+          "format": 1,
+          "rawSQL": "SELECT DISTINCT anio FROM costagas_gold.dim_tiempo WHERE anio IS NOT NULL ORDER BY anio DESC",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false
+          }
+        },
+        "definition": "SELECT DISTINCT anio FROM costagas_gold.dim_tiempo",
+        "refresh": 1,
+        "sort": 4,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "current": {},
+        "options": [],
+        "regex": ""
+      },
+      {
+        "name": "mes",
+        "label": "Mes",
+        "description": "Meses del año elegido en dim_tiempo. Por defecto, el más reciente.",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-athena-datasource",
+          "uid": "${ds_athena}"
+        },
+        "query": {
+          "refId": "mes",
+          "format": 1,
+          "rawSQL": "SELECT DISTINCT mes FROM costagas_gold.dim_tiempo WHERE anio = ${anio} AND mes IS NOT NULL ORDER BY mes DESC",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false
+          }
+        },
+        "definition": "SELECT DISTINCT mes FROM costagas_gold.dim_tiempo WHERE anio = ${anio}",
+        "refresh": 1,
+        "sort": 4,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "current": {},
+        "options": [],
+        "regex": ""
+      },
+      {
+        "name": "producto",
+        "label": "Producto",
+        "description": "GLP-E o GLP-G, de dim_producto. «All» vale __all e incluye también los productos sin clasificar del balance.",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-athena-datasource",
+          "uid": "${ds_athena}"
+        },
+        "query": {
+          "refId": "producto",
+          "format": 1,
+          "rawSQL": "SELECT DISTINCT producto FROM costagas_gold.dim_producto WHERE producto IS NOT NULL ORDER BY producto",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false
+          }
+        },
+        "definition": "SELECT DISTINCT producto FROM costagas_gold.dim_producto",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "includeAll": true,
+        "allValue": "__all",
+        "multi": true,
+        "current": {},
+        "options": [],
+        "regex": ""
+      },
+      {
+        "name": "rol",
+        "label": "Rol de la unidad",
+        "description": "reparto (kg vendidos) o transporte (kg transportados), desde dim_unidad. «All» vale __all e incluye las unidades sin rol.",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-athena-datasource",
+          "uid": "${ds_athena}"
+        },
+        "query": {
+          "refId": "rol",
+          "format": 1,
+          "rawSQL": "SELECT DISTINCT rol FROM costagas_gold.dim_unidad WHERE rol IS NOT NULL ORDER BY rol",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false
+          }
+        },
+        "definition": "SELECT DISTINCT rol FROM costagas_gold.dim_unidad",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "includeAll": true,
+        "allValue": "__all",
+        "multi": true,
+        "current": {},
+        "options": [],
+        "regex": ""
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "id": 1,
+      "title": "Lo que hay que revisar",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "id": 2,
+      "title": "Alertas del mes",
+      "description": "Alertas del mes elegido que entran a la revision.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 10
+        }
+      ],
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^id_alerta$/",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "sin dato",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "id": 3,
+      "title": "Ya revisadas",
+      "description": "Alertas con al menos una revision registrada en revision_alerta.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 10
+        }
+      ],
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^revisado_en$/",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "sin dato",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "text",
+      "id": 4,
+      "title": "Como se revisa, y por que asi",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**No hay puntaje, ni probabilidad, ni grado de evidencia en esta pagina.** No es un olvido: si quien revisa ve lo que el modelo opina, su revision deja de ser independiente y la precision documental que salga de ahi no mide nada.\n\nEl orden es aleatorio, con una semilla fijada por el mes elegido, para que la lista no se reordene mientras alguien la esta revisando.\n\nQuien revisa **no puede ser quien escribio la alerta**. El veredicto se registra en el formulario del portal, que lo escribe en `revision_alerta` con el usuario de la sesion: el revisor no se teclea, se toma del token.\n\nUna alerta **no es un robo confirmado**. Lo que se responde es si hay un segundo registro que la respalde."
+      }
+    },
+    {
+      "type": "row",
+      "id": 5,
+      "title": "Bandeja ciega",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "type": "table",
+      "id": 10,
+      "title": "Alertas en orden aleatorio",
+      "description": "Una fila por alerta. Sin columnas de persona: unidad_id es la placa normalizada.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${ds_athena}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${ds_athena}"
+          },
+          "format": 1,
+          "rawSQL": "-- B09 · Pagina Revision ciega (dashboards/grafana/06_revision_ciega.json).\n-- Informe v18, Tabla 4.11: alertas en orden aleatorio, SIN probabilidad, puntaje ni grado de\n-- evidencia, con enlace al formulario de revision del portal. Usuario: control interno.\n--\n-- El orden aleatorio y la ausencia de puntaje son el metodo, no un adorno: si quien revisa ve\n-- lo que el modelo opina, su revision deja de ser independiente y la precision documental que\n-- salga de ahi no mide nada (docs/validacion/protocolo_ciego.md).\n--\n-- UNA sola consulta por refresco (ADR 0016). La semilla del orden es el mes elegido, para que\n-- la lista no se reordene en cada refresco mientras alguien la esta revisando.\nSELECT id_alerta,\n       senal,\n       tipo,\n       resolucion,\n       fecha,\n       unidad_id,\n       rol,\n       factura_id,\n       codigo_scop,\n       kg,\n       estado_revision,\n       nivel_evidencia,\n       revisado_en,\n       motivo,\n       fuentes,\n       anio,\n       mes\n  FROM costagas_gold.v_alerta\n WHERE anio = ${anio}\n   AND mes = ${mes}\n   AND ('__all' IN (${rol:sqlstring}) OR rol IN (${rol:sqlstring}))\n ORDER BY from_big_endian_64(xxhash64(to_utf8(id_alerta || CAST(${anio} * 100 + ${mes} AS varchar))))\n",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false
+          }
+        }
+      ],
+      "gridPos": {
+        "h": 16,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "sin dato",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

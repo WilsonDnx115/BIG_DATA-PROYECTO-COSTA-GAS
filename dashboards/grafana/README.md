@@ -10,11 +10,13 @@ Cada página se versiona como un JSON exportado de Grafana en esta carpeta.
 | `01_resumen.json` | Resumen: 5 KPI, semáforo y calidad | B03 | en el repositorio |
 | `02_balance_unidades.json` | Balance y unidades | B04 | en el repositorio |
 | `03_bandeja.json` | Bandeja de alertas | B05 | en el repositorio |
-| `04_mercado.json` | Mercado | B06 | falta: `mercado_mes` está vacía hasta que corra el modo que la escribe |
+| `04_mercado.json` | Mercado | B06 | en el repositorio; `mercado_mes` está vacía hasta que corran los extractores, así que sus paneles muestran «sin dato» |
 | `05_semaforo.json` | Semáforo de unidades | B07 | en el repositorio |
-| `06_revision_ciega.json` | Revisión ciega | B09 | falta |
+| `06_revision_ciega.json` | Revisión ciega | B09 | en el repositorio; se llena cuando haya alertas del mes elegido |
 
-**Ninguna página está probada todavía contra Athena.** `tests/test_tablero_paginas.py` comprueba
+**Las seis consultas se corrieron en Athena el 28/11/2026** y su dato escaneado está en
+[`docs/evidencias/consultas_tablero_medidas.md`](../../docs/evidencias/consultas_tablero_medidas.md).
+Lo que no se ha probado todavía es el render en Grafana, que necesita la cuenta. `tests/test_tablero_paginas.py` comprueba
 su forma sin conectarse: que cada página haga una sola consulta, que sus columnas existan en la
 vista que consulta, que filtre por `anio` y que no pida columnas de persona. Lo que falta es correr
 cada consulta en Athena y anotar su «Data scanned», que hoy el perfil de gobierno no puede hacer
