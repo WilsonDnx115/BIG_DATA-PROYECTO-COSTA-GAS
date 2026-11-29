@@ -501,7 +501,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "KPI 3 · Compras con segundo registro",
+      "title": "KPI 3 · Compras con 2.º registro",
       "description": "Compras con un segundo registro coincidente / compras (modelo_factura). Mensual. Responsable: administración, que regulariza cada factura sin pareja antes del pago (Tabla 4.10).",
       "gridPos": {
         "x": 0,
@@ -689,7 +689,7 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "KPI 5 · Confirmación documental de alertas",
+      "title": "KPI 5 · Confirmación documental",
       "description": "Alertas confirmadas / alertas revisadas en la validación documental ciega (v_alerta y revision_alerta). Mensual. Una alerta no es un robo confirmado. Responsable: control interno (Tabla 4.10).",
       "gridPos": {
         "x": 16,
