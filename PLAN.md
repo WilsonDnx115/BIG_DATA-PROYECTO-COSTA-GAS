@@ -542,7 +542,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 - [x] **W20** · los cinco extractores externos en Lambda
 - [x] **W21** · job de fuentes externas: GDELT, LDA de temas y mercado_mes
-- [ ] **W22** · portal y tablero — dos paginas: `portal/index.html` carga datos y ve el estado por capa, `portal/tablero.html` muestra los nueve paneles con filtros de anio, mes y rol y refresco automatico, leyendo Gold por la funcion `kpis` (lista cerrada de vistas). Las funciones pasan a servirse por CloudFront con OAC ([ADR 0032](docs/adr/0032-funciones-del-portal-por-cloudfront-con-oac.md)), que es la correccion propuesta al 403 medido en [portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md). **Falta desplegar y medirlo**: probado en local con respuestas simuladas ([tablero_web_prueba_local.md](docs/evidencias/tablero_web_prueba_local.md)), no en AWS.
+- [x] **W22** · portal y tablero — dos paginas: `portal/index.html` carga datos y ve el estado por capa, `portal/tablero.html` muestra los nueve paneles con filtros de anio, mes y rol y refresco automatico, leyendo Gold por la funcion `kpis` (lista cerrada de vistas). Las funciones pasan a servirse por CloudFront con OAC ([ADR 0032](docs/adr/0032-funciones-del-portal-por-cloudfront-con-oac.md)), que corrige el 403 medido en [portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md). **Desplegado y medido el 29/11/2026 (UTC)**: las dos paginas responden 200 y las cuatro funciones 401 —la funcion pidiendo el token— en [portal_403_medido_tras_el_oac.md](docs/evidencias/portal_403_medido_tras_el_oac.md). Probado ademas en local con respuestas simuladas ([tablero_web_prueba_local.md](docs/evidencias/tablero_web_prueba_local.md)). Queda por validar con una sesion real.
 - [ ] **W23** · despliegue continuo con OIDC y aprobacion — `cd.yml` crea el change set, espera la aprobacion del environment `produccion` y luego **publica las tres cosas**: el zip del codigo, el codigo de las doce funciones y el portal, con los mismos scripts que `deploy.sh` (`infra/scripts/empaquetar_codigo.sh` y `publicar_portal.sh`). **Falta** que el titular cargue `AWS_ROL_DESPLIEGUE`, `COSTAGAS_CORREO1`, la variable `PROYECTO_SUFIJO` y cree el environment ([pedido_al_titular.md](docs/coordinacion/pedido_al_titular.md) §4); hasta entonces el flujo corre pruebas y cfn-lint y se detiene sin desplegar.
 
 *Anghelo · calidad y documentación*
@@ -555,7 +555,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 - [x] **B18** · docs(coordinacion): acuerdo de los tres puntos de control con gerencia — [`efb4614`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/efb4614); la conformidad de la gerencia no está registrada en el documento
 - [x] **B19** · docs(coordinacion): actas y cronograma del cierre — [`25a697b`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/25a697b)
-- [ ] **B20** · test(portal): pruebas del portal publicado — espera el despliegue de la corrección del 403 (W22) y B13
+- [ ] **B20** · test(portal): pruebas del portal publicado — **destrabado**: el portal esta desplegado y sus cuatro funciones responden 401 (W22 cerrado, 29/11/2026). Sigue esperando B13
 - [ ] **B21** · docs(evidencias): capturas del tablero — espera B08 y B09 y la conexión de Grafana con Athena
 
 ### 6.6 · Resultados y cierre

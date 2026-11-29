@@ -60,7 +60,7 @@ Por eso [`portal/app.js`](../../portal/app.js) calcula ahora el hash con `crypto
 antes de cada llamada y lo manda. El portal siempre va por HTTPS, así que `crypto.subtle` está
 disponible. Un GET sigue sin mandar nada.
 
-## Estado: cerrado el 29/11/2026 (UTC), con una secuela
+## Estado: cerrado el 29/11/2026 (UTC)
 
 Desplegado desde `main` (pila `costagas-trujillo`, `UPDATE_COMPLETE`), las mismas cuatro
 peticiones dan otra cosa:
@@ -106,8 +106,19 @@ proceso aparte que ninguna de las cuatro funciones arrastre `pandas`, `pyarrow`,
 `numpy` ni `pyspark`: en local pandas esta instalado, asi que un import pesado anadido por
 descuido no rompe ninguna prueba y solo se ve como un 502 en produccion.
 
-**Pendiente de desplegar** ese arreglo. Se cerrara cuando `/api/firmar` responda 401 como las
-otras tres.
+Desplegado el arreglo, las cuatro rutas responden lo mismo:
+
+| Ruta | Codigo |
+|---|---|
+| `/index.html` | 200 |
+| `/tablero.html` | 200 |
+| `/api/firmar` | **401** |
+| `/api/estado` | **401** |
+| `/api/kpis` | **401** |
+| `/api/revision` | **401** |
+
+**Con esto el 403 queda cerrado.** Las cuatro funciones se ejecutan y piden el token. Lo que
+falta para ver datos en el portal no es infraestructura, es entrar con una sesion real.
 
 ## Como repetirla
 
