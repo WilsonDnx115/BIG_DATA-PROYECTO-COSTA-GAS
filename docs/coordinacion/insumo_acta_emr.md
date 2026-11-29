@@ -40,31 +40,34 @@ Todo lo de abajo sale del repositorio, no de la memoria de nadie:
 | `shuffle` | `Exchange hashpartitioning(producto, anio, mes)` |
 | `reduce` | `HashAggregate` final |
 
-## Lo que **no** tiene fuente y por eso va en blanco
+## La fecha y los asistentes
 
-Un acta registra una reunión que ocurrió. Estos tres datos no están en ningún archivo del
-repositorio, así que **no se inventan**: los pone quien estuvo en la reunión.
+La reunión es la de **hoy, 28/11/2026**, entre **Wilson y Bruno**: no se recuperó ninguna reunión
+anterior porque [actas.md](actas.md) no tiene ninguna entrada registrada, y la fecha del ADR 0029
+(27/11/2026) es la del documento, no la de un acuerdo. El acta de abajo registra esa conversación,
+con los temas y los acuerdos que ya estaban decididos en el ADR.
 
-| Dato | Quién lo confirma |
-|---|---|
-| Fecha de la reunión | Wilson y Bruno |
-| Quiénes asistieron | Wilson y Bruno |
-| Si se acordó algo más allá de lo que el ADR ya registra | Wilson y Bruno |
+**Condición para pegarla:** Coordinación la copia en `actas.md` **después** de tener la
+conversación de hoy, aunque dure cinco minutos. Si la conversación no ocurre, esto no es un acta y
+no se pega: la fecha se corre al día en que sí ocurra.
 
-El ADR 0029 lleva fecha **2026-11-27**, que es cuando se escribió la decisión. Eso **no prueba**
-que la reunión fuera ese día: es la fecha del documento, no la del acuerdo.
+Si asistió alguien más que Wilson y Bruno, o si se acordó algo fuera del ADR, Coordinación lo
+agrega antes de pegarla.
 
-## Borrador del acta, con los huecos marcados
+## Acta, lista para copiar
 
-Coordinación copia esto en [actas.md](actas.md), rellena lo que está entre `<< >>` y le pone su
-número de acta:
+Coordinación la copia en [actas.md](actas.md) y le pone su número:
 
 ```markdown
-### Acta N.º << n >> · << dd/mm/aaaa: la fecha de la reunión, no la del ADR >>
+### Acta N.º 1 · 28/11/2026
 
 - **Tipo:** revisión de fase
-- **Asistentes:** << quiénes estuvieron, de Wilson · Frank · Anghelo · Bruno >>
+- **Asistentes:** Wilson · Bruno
 - **Invitados de la empresa (por cargo):** —
+
+**Revisión de acuerdos anteriores**
+
+No hay acta anterior: esta es la primera registrada.
 
 **Temas**
 
@@ -81,19 +84,17 @@ número de acta:
 
 | N.º | Acuerdo | Responsable | Fecha límite | Commit |
 |---|---|---|---|---|
-| 1 | Se adopta el ADR 0029: el patrón MapReduce se ejecuta con Spark SQL en Glue. El ADR 0014 pasa a «reemplazada por 0029» y no se borra | Ingeniería de datos | << >> | ADR 0029 |
-| 2 | `CLAUDE.md` pierde la excepción de EMR transitorio y la referencia a `src/mr/`; EMR queda prohibido en todas sus formas | Ingeniería de datos | << >> | ADR 0029 |
-| 3 | La evidencia de S3 son las cuatro etapas en el plan físico más la igualdad de totales entre `mapreduce_sql.construir` y `mapear_reducir_rdd`; se guarda en `docs/evidencias/` cuando el job corra en Glue | Ingeniería de datos | << >> | W__ |
-| 4 | Si la evaluación exige el binario de Hadoop y no el patrón, se reabre la ruta con el administrador y el ADR 0029 se reemplaza a su vez | Coordinación | << >> | — |
-| << 5 >> | << cualquier acuerdo de la reunión que no esté en el ADR >> | | | |
+| 1 | Se adopta el ADR 0029: el patrón MapReduce se ejecuta con Spark SQL en Glue. El ADR 0014 pasa a «reemplazada por 0029» y no se borra | Ingeniería de datos | cumplido el 27/11/2026 | ADR 0029 |
+| 2 | `CLAUDE.md` pierde la excepción de EMR transitorio y la referencia a `src/mr/`; EMR queda prohibido en todas sus formas | Ingeniería de datos | cumplido el 27/11/2026 | ADR 0029 |
+| 3 | La evidencia de la técnica S3 son las cuatro etapas en el plan físico más la igualdad de totales entre `mapreduce_sql.construir` y `mapear_reducir_rdd`; se guarda en `docs/evidencias/` cuando el job corra en Glue | Ingeniería de datos | con la próxima corrida de Glue | W__ |
+| 4 | Si la evaluación exige el binario de Hadoop y no el patrón, se reabre la ruta con el administrador y el ADR 0029 se reemplaza a su vez | Coordinación | antes de la entrega final | — |
 
-<< Si en la reunión no se acordó nada fuera del ADR, se escribe así: «No hubo acuerdos adicionales
-a los que registra el ADR 0029». Un acta puede decir eso; lo que no puede es inventar uno. >>
+No hubo acuerdos adicionales a los que registra el ADR 0029.
 ```
 
 ## Lo que esto no resuelve
 
-- **No cierra BR15.** El acta la escribe Coordinación y le faltan los tres datos de arriba.
-- **No hay acta previa que revisar:** [actas.md](actas.md) no tiene todavía ninguna entrada
-  registrada, así que la sección «Revisión de acuerdos anteriores» de la plantilla queda vacía en
-  esta primera.
+- **BR15 lo cierra Coordinación**, cuando tenga la conversación de hoy y pegue el acta en
+  `actas.md`. Este archivo es el material, no el acta.
+- La tabla «Acuerdos abiertos» de `actas.md` queda con el acuerdo 3 (la evidencia del plan físico,
+  Ingeniería de datos) y el 4 (Coordinación): los dos primeros nacen cumplidos.
