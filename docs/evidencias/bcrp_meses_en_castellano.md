@@ -52,3 +52,50 @@ venta), resolución diaria. Consumidores: interfaz `tc` del WP 0.8 (`src/glue/in
 Con el patrón anterior, esos 981 periodos (41.8 %) se habrían descartado sin aviso.
 Periodos por mes: Ene 199, Feb 182, Mar 201, Abr 191, May 201, Jun 193, Jul 197, Ago 202, Set 192,
 Oct 198, Nov 195, Dic 197.
+
+## Permiso de lectura de `landing/externo/` (29/11/2026)
+
+Con el comodín ya corregido, la corrida `evento`
+`jr_2309be4469ca4059ce658fe29f8fd755273f9616f75cacd2c9a51670056574d5` falló a los 158 s
+(317 DPU-s) con `SparkFileNotFoundException: No such file or directory
+'s3://…/landing/externo/bcrp/fecha_carga=2026-11-29/PD04640PD__2026-11-22__2026-11-29.json'`, y la
+de externos `jr_459aa74086c4c530b1b1e9f0a2a262db7ea7c5d89e5df73321723073e2e0ad25` dejó
+`sin_cobertura: [..., 'bcrp']` por la misma causa. Los archivos existían (`aws s3 ls`): el rol
+`costagas-glue-role` podía listar el lago completo, pero `s3:GetObject` solo cubría
+`bronze/externo/*`, y los extractores escriben en `landing/externo/` (`src/extractores/__init__.py`).
+El ejecutor recibía 403 y Spark lo informaba como archivo ausente.
+
+Corrección en `infra/cloudformation/stack.yaml` (`RolGlue`): `s3:GetObject` sobre
+`landing/externo/*`. Se desplegó con `deploy.sh --revisar`; el change set solo modificó la
+política de `RolGlue` (sin reemplazos) y el stack quedó en `UPDATE_COMPLETE`. En el mismo cambio,
+`externos_job.argumentos` acepta `--LAKE_URI`, que es como el stack declara el argumento del job;
+antes solo leía `--lake_uri` y en Glue caía en el lago local por defecto. Prueba:
+`test_argumentos_acepta_lake_uri_en_mayusculas_como_lo_pasa_el_stack`.
+
+| Corrida (29/11/2026) | Id | Estado | DPU-s | Resultado |
+|---|---|---|---:|---|
+| `evento` | `jr_d0cb20ab…4e502` | SUCCEEDED | 507 | `[modelo_factura] tc: 2250 dias, 2016-01-04 a 2026-11-26` |
+| externos (FLEX) | `jr_1dfe868d…8dca` | SUCCEEDED | 205 | `mercado_mes`: 109 meses (ene-2016 a nov-2026) con tipo de cambio promedio entre 3.217 y 4.111 |
+
+Después de la corrida `evento`, consultas en Athena (`costagas_gold`):
+
+- `modelo_factura`: `desvio_tc` en 921 de 1 078 facturas (máximo 0.750).
+- `fact_alerta` S6: 508 `tipo_cambio_igual_a_1` y 76 `tipo_cambio_difiere_del_oficial`, que
+  antes no podía dispararse.
+- `fact_alerta` S10: 457 filas con 457 `id_alerta` distintos. Antes eran 457 filas con 75 ids; se
+  borraron con `DELETE FROM fact_alerta WHERE senal = 'S10'` y la corrida las reescribió con la
+  procedencia (`origen`, `hoja`, `fila`) dentro del id.
+
+## Fuentes externas no cubiertas
+
+`mercado_mes` tiene solo el tipo de cambio. Las demás columnas quedan nulas por estas causas,
+medidas el 29/11/2026:
+
+| Fuente | Evidencia | Consecuencia |
+|---|---|---|
+| Facilito (Osinergmin) | `costagas-extractor-facilito` devolvió `HTTP Error 404` para `https://www.facilito.gob.pe/facilito/rest/consulta/precios` (request `76b4d925-6422-4ee0-80da-0c55b030109c`) | sin precio de GLP por mes |
+| GDELT 2020 | `landing/externo/gdelt/` no existe; la carga anual son ~35 000 zip y la Lambda tiene 900 s de tiempo máximo | sin conteo de eventos por mes |
+| YouTube y resoluciones | `landing/externo/youtube/` y `landing/externo/resoluciones/` no existen | sin temas de LDA |
+
+Ninguna de estas fuentes alimenta S1–S12 ni el modelo de S12; el tipo de cambio, que sí los
+alimenta, quedó cubierto de 2016 a 2026.

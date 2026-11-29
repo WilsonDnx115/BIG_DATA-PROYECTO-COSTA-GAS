@@ -107,3 +107,63 @@ el mínimo facturable de 10 MB: importe calculado para las seis consultas P5, US
 El resumen del plan cifra Athena previo en US$ 0.000250; el detalle existente en este archivo incluye
 además US$ 0.000050 por el control S12. El acumulado anterior utiliza el detalle de consultas. No se
 ejecutó Cost Explorer para aislar cargos del despliegue.
+
+## Corridas del 29/11/2026 por la tarde y costo real de Cost Explorer
+
+Fuente: `aws glue get-job-runs` de los dos jobs (`costagas-gold-conciliacion` y
+`costagas-externos`), consultado a las 14:10 hora de Lima, después de la última corrida. Las
+DPU-s son las finales: AWS corrige la cifra unos minutos después de terminar la corrida.
+
+| Inicio (Lima) | Run ID | Job · modo | Clase | Estado | DPU-s | US$ |
+|---|---|---|---|---|---:|---:|
+| 12:59 | `jr_2309be44…74d5` | gold · evento | STANDARD | FAILED (permiso `landing/externo/`) | 317 | 0.038744 |
+| 13:01 | `jr_459aa740…ad25` | externos | FLEX | SUCCEEDED sin BCRP (mismo permiso) | 148 | 0.011922 |
+| 13:05 | `jr_d0cb20ab…c502` | gold · evento | STANDARD | SUCCEEDED | 507 | 0.061967 |
+| 13:05 | `jr_1dfe868d…8dca` | externos | FLEX | SUCCEEDED | 205 | 0.016514 |
+| 13:10 | `jr_e10ec121…d0a` | gold · entrenar | FLEX | TIMEOUT (tabla sin caché) | 1 739 | 0.140086 |
+| 13:27 | `jr_c54db298…14b7` | gold · entrenar | FLEX | SUCCEEDED | 669 | 0.053892 |
+| 13:34 | `jr_0defa5b9…5a67` | gold · operacion (Wilson) | FLEX | SUCCEEDED | 346 | 0.027872 |
+| 13:39 | `jr_db587639…6c0f` | gold · escala, 2 trabajadores | FLEX | SUCCEEDED | 283 | 0.022797 |
+| 13:44 | `jr_deef9252…40de` | gold · escala, 5 trabajadores | FLEX | SUCCEEDED | 457 | 0.036814 |
+| **Subtotal de la tarde** | | | | | **4 671** | **0.410608** |
+
+Historial completo de los dos jobs en el mismo corte: 36 corridas, 15 822 DPU-s (19 exitosas, 14 fallidas, 2 por tiempo agotado y 1 detenida). Con la tarifa de
+cada clase (`DPUSeconds × tarifa / 3 600`): FLEX del job de Gold, 20 corridas y 9 290 DPU-s,
+US$ 0.748361; STANDARD del job de Gold, 14 corridas y 6 179 DPU-s, US$ 0.755211; externos FLEX,
+2 corridas y 353 DPU-s, US$ 0.028436. **Estimación del consumo de Glue por metadatos:
+US$ 1.532008.**
+
+Fuera de Glue, por la tarde: una invocación de `costagas-extractor-facilito` (falló con HTTP 404,
+256 MB, menos de 10 s) y unas 15 consultas agregadas de Athena desde esta sesión, todas por
+debajo del mínimo facturable de 10 MB. El despliegue del change set de `RolGlue` no tiene costo.
+
+### Costo real en Cost Explorer
+
+`aws ce get-cost-and-usage --time-period Start=2026-10-01,End=2026-11-30 --granularity MONTHLY
+--metrics UnblendedCost --group-by Type=DIMENSION,Key=RECORD_TYPE Type=DIMENSION,Key=SERVICE`,
+consultado el 29/11/2026 a las 13:52 (noviembre aparece como estimado):
+
+| Servicio | Octubre (US$) | Noviembre (US$) |
+|---|---:|---:|
+| AWS Glue | 0.000000 | 0.573012 |
+| Amazon S3 | 0.000283 | 0.031037 |
+| AWS Cost Explorer (consultas a la API) | 0.020000 | 0.010000 |
+| Amazon Athena | 0.000000 | 0.002550 |
+| AWS Secrets Manager | 0.000015 | 0.000010 |
+| AWS Lambda | 0.000000 | 0.000006 |
+| **Uso bruto** | **0.020298** | **0.616615** |
+| Créditos del plan | −0.020298 | −0.616615 |
+| **Neto facturado** | **0.00** | **0.00** |
+
+Uso bruto acumulado: **US$ 0.636913**; neto facturado: **US$ 0.00**, porque los créditos del plan
+gratuito cubren todo el uso. Cost Explorer registra con hasta 24 horas de desfase y no
+separa el gasto por corrida, así que la diferencia entre los US$ 0.573 de Glue que muestra y los
+US$ 1.532 estimados por metadatos no se pudo atribuir corrida por corrida. Con la estimación por
+metadatos, el consumo bruto de Glue pasa el tope de diseño de US$ 1; el neto facturado sigue en
+cero por los créditos.
+
+### Costo de operación por entrega
+
+Una entrega se procesa con una corrida `evento` en clase STANDARD. La corrida exitosa de hoy
+(`jr_d0cb20ab…c502`) usó 507 DPU-s: **US$ 0.061967 por entrega**. Lambda, S3 y Athena de esa
+entrega están en la capa gratuita o por debajo de un centavo.

@@ -60,3 +60,27 @@ aws glue start-job-run --job-name costagas-gold-conciliacion \
 
 Esta corrida suma a las 16 que lleva [costos.md](costos.md): **17 corridas, 5 697 DPUSeconds y
 US$ 0.603967** de Glue. El tope del proyecto es US$ 1.
+
+## Reejecución con S12 corregida · 29/11/2026
+
+Corrida `operacion` `jr_0defa5b9aa271da16ad18b17e19bf879343f276c712cf2b9b93225eda0295a67`, FLEX,
+lanzada por Wilson a las 13:34 (hora de Lima): SUCCEEDED en 212 s, 346 DPU-s
+(US$ 0.027872). Entrada: las 99 alertas S12 de la llave canónica, `modelo_factura` con 1 078
+facturas y el modelo S12 sin promover (`usa_regla: True`, ver
+[s12_primer_entrenamiento.md](s12_primer_entrenamiento.md)). `fact_operacion` quedó con 172 filas.
+
+Tramo `facturas`, sumas de la ventana 2022-02 a 2023-07 (18 meses), consulta agregada en Athena
+sobre `costagas_gold.fact_operacion`:
+
+| Medida | Numerador | Denominador | Valor |
+|---|---:|---:|---:|
+| `descuadres_misma_carga` | 96 | 96 | 1.000 |
+| `pagos_retenidos_a_tiempo` | 58 | 95 | 0.611 |
+| `retenciones_innecesarias` | 4 | 63 | 0.063 |
+| `precision_alertas` | 0 | 0 | sin valor: no hay alertas del modelo, S12 opera por regla |
+| `monto_retenido_soles` | — | — | no cubierto: la entrada no trae `monto_soles` de las facturas |
+| `tiempo_hasta_alerta_min` | — | — | no cubierto: la entrada no trae el registro de cargas |
+
+Los tramos `unidades` (2 066 460 kg en rojo de 75 295 635 kg bajo control, 2.7 %, y 54
+unidades-mes en rojo, 2020-01 a 2021-02) y `clientes` (461 ventas y 331 767 kg revisados) no
+dependen de S12 y quedaron iguales.
