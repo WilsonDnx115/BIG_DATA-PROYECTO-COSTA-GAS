@@ -1,0 +1,62 @@
+# Corrida de Gold en modo `operacion`
+
+- **Fecha:** 2026-11-28, 23:43–23:47 hora local (29/11 04:43 UTC)
+- **Autor:** Wilson Mirano Rios
+- **Que es:** la corrida del tercer modo del job `costagas-gold-conciliacion`. Los otros dos
+  (`evento` y `entrenar`) ya se habian ejecutado; este no, y era el unico que faltaba para que la
+  Tabla 4.8e tenga filas medidas en vez de huecos.
+- **Capa / tabla:** `costagas_gold.fact_operacion` (Iceberg), escrita por `MERGE`.
+
+## La corrida
+
+| Dato | Valor |
+|---|---|
+| JobRunId | `jr_8811b1a4c88aeccaa375e7cd74c3f8a28669c76119609ba48bb285aecf435c2f` |
+| Modo | `operacion` |
+| Clase | **FLEX** |
+| Estado | SUCCEEDED |
+| Tiempo de ejecucion | 232 s (3 min 59 s de reloj) |
+| DPUSeconds | 364 |
+| Costo | **US$ 0.029322** (364 x 0.29 / 3 600) |
+
+Se eligio FLEX porque es una corrida de medicion, no de operacion con plazo: a US$ 0.29 por
+DPU-hora en vez de US$ 0.44, costo un 34 % menos. Entro dentro de la ventana objetivo de 15 min.
+
+## Lo que escribio
+
+`fact_operacion` quedo con **172 filas**, 3 tramos y 11 medidas. Medido con Athena
+(`d58018a5-e1a2-4714-bbf1-fa870e67dec4`, 9 631 B y
+`5daa1388-c47f-4204-ad31-18210f4a967f`, 10 691 B), filtrando por las particiones `anio` y `mes`:
+
+| Tramo | Medidas | Filas por medida | Ventana |
+|---|---|---:|---|
+| `facturas` | `descuadres_misma_carga`, `monto_retenido_soles`, `pagos_retenidos_a_tiempo`, `precision_alertas`, `retenciones_innecesarias`, `tiempo_hasta_alerta_min` | 18 | 2022-02 a 2023-07 |
+| `unidades` | `kg_bajo_control`, `kg_en_rojo`, `tiempo_hasta_alerta_min`, `unidades_en_rojo` | 14 | 2020-01 a 2021-02 |
+| `clientes` | `kg_ventas_revisadas`, `ventas_revisadas` | 3 | 2020-05 a 2024-04 |
+
+Ninguna fila quedo con `valor` nulo: las 172 tienen medida. 68 llevan `nota`.
+
+**Las tres ventanas son distintas y eso es un resultado, no un defecto.** Cada tramo se mide
+sobre la cobertura real de su fuente: el tramo de facturas solo puede medirse donde hay cruce
+logistica-tesoreria (2022-02 a 2023-07), el de unidades donde hay serie del detector (el piloto,
+2020-01 a 2021-02) y el de clientes solo tiene tres meses con ventas por cliente. **No hay una
+ventana comun a los tres**, asi que la Tabla 4.8e no admite una columna «total del periodo».
+
+## Limite
+
+Las cifras de `facturas` se calcularon con las **1 796 alertas S12 historicas**, que son las de
+la llave sin canonicalizar. Cuando se ejecute el reemplazo descrito en
+[s12_alertas_duplicadas.md](s12_alertas_duplicadas.md) y queden 608, **este tramo cambia y hay
+que volver a correr `operacion`**. Las cifras de `unidades` y `clientes` no dependen de S12.
+
+## Como repetirla
+
+```bash
+aws glue start-job-run --job-name costagas-gold-conciliacion \
+  --execution-class FLEX --arguments '{"--modo":"operacion"}'
+```
+
+## Costo acumulado
+
+Esta corrida suma a las 16 que lleva [costos.md](costos.md): **17 corridas, 5 697 DPUSeconds y
+US$ 0.603967** de Glue. El tope del proyecto es US$ 1.
