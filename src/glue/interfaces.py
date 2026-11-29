@@ -11,16 +11,13 @@ lista escrita a mano, y la regla de cada una se reusa de donde ya vive:
 * `compras`   `senales_spark.normalizar_compras` (la llave de factura es suya)
 * `unidades`  `dimensiones.dim_unidad`, que ya colapsa las placas del maestro
 * `tc`        el JSON del BCRP que baja `src/extractores/bcrp.py`
+* `produccion` Silver `produccion_diaria`, con el total diario para S11
 
 `unidad_mes` se construye desde Silver `ventas_unidad_mes` y `gastos` en
 `src/glue/unidad_mes.py`; la salida es Gold `fact_unidad_mes`.
 
-La entrada que no se arma aqui y es a proposito:
-
-* `produccion` es `silver/produccion_diaria`, que **no esta cubierta** en la
-  entrega de 35 archivos: el stock diario no aparece en ninguna de las 199 hojas
-  (evidencia: `docs/evidencias/hojas_sin_encabezado.md`). S11 queda sin fuente y
-  se declara, no se rellena con ceros.
+`produccion` cubre octubre de 2018; permite evaluar S11 en esa ventana, pero no
+representa el piloto de 2020 ni completa los días de otros meses.
 """
 from __future__ import annotations
 
@@ -28,7 +25,7 @@ from src.glue import dimensiones, externos_job, senales_spark
 from src.signals import contratos
 
 # Las que esta modulo sabe armar hoy. El resto del contrato se documenta arriba.
-DISPONIBLES = ("compras", "unidades", "tc")
+DISPONIBLES = ("compras", "unidades", "tc", "produccion")
 
 # Serie del BCRP: un valor por dia habil. La extraccion baja ventanas que se
 # solapan, asi que una fecha puede venir en dos archivos con el mismo valor; se
@@ -100,6 +97,15 @@ def tipo_cambio(spark, lake_uri: str | None = None):
             .agg(F.max("tc_oficial").alias("tc_oficial")))
 
 
+def produccion(produccion_silver):
+    """Silver `produccion_diaria` -> interfaz `produccion` del contrato WP 0.8."""
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    columnas = contratos.ENTRADAS["produccion"][1]
+    return (produccion_silver.select(*columnas)
+            .withColumn("fecha", F.col("fecha").cast("date")))
+
+
 def construir(spark, silver: dict, lake_uri: str | None = None) -> dict:
     """Arma las interfaces que se puedan con lo que haya en `silver`.
 
@@ -112,6 +118,8 @@ def construir(spark, silver: dict, lake_uri: str | None = None) -> dict:
         armadas["compras"] = compras(silver["compras_glp"])
     if "unidades" in silver:
         armadas["unidades"] = unidades(silver["unidades"])
+    if "produccion_diaria" in silver:
+        armadas["produccion"] = produccion(silver["produccion_diaria"])
     if spark is not None:
         try:
             armadas["tc"] = tipo_cambio(spark, lake_uri)

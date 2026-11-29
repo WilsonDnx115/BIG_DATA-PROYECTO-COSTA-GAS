@@ -120,13 +120,15 @@ def test_ninguna_senal_se_pierde_por_el_camino():
 
 
 def test_lo_que_falta_hoy_dice_a_quien_le_toca():
-    """S7 y S9 esperan la entrada unidad_mes; S11 no tiene fuente en la entrega."""
-    _, omitidas = gold_job.senales_calculables({"compras", "unidades", "tesoreria", "tc", "ventas_detalle",
-                                                "distribuidores", "puente_clientes"})
+    """S7 y S9 esperan unidad_mes; S11 ya tiene producción Silver."""
+    _, omitidas = gold_job.senales_calculables({"compras", "unidades", "tesoreria", "tc", "produccion",
+                                                "ventas_detalle", "distribuidores", "puente_clientes"})
 
-    assert set(omitidas) == {"S7", "S9", "S11"}
-    assert "unidad_mes" in omitidas["S7"] and "unidad_mes" in omitidas["S9"]
-    assert "no esta cubierta" in omitidas["S11"]
+    assert set(omitidas) == {"S7", "S9"}
+    assert omitidas["S7"] == "falta unidad_mes"
+    assert omitidas["S9"] == "falta unidad_mes"
+    calculables, omitidas = gold_job.senales_calculables(set(TODAS))
+    assert "S11" in calculables and "S11" not in omitidas
 
 
 def test_cada_senal_declarada_existe_en_senales_spark():
@@ -169,6 +171,96 @@ def test_el_modo_evento_ya_no_tiene_pendiente_el_calculo_de_las_senales():
     assert "WR11" not in pendientes                # la probabilidad del modelo ya se escribe
     assert "W07" not in pendientes                 # fact_unidad_mes entro con el PR #32
     assert pendientes == ""                        # al modo evento no le queda ninguno
+
+
+def test_modelo_factura_se_persiste_con_la_llave_natural(monkeypatch):
+    from src.glue import modelo_factura
+
+    class DF:
+        columns = list(modelo_factura.COLUMNAS)
+
+        def select(self, *columnas):
+            assert list(columnas) == list(modelo_factura.COLUMNAS)
+            return self
+
+    entradas = DF()
+    llamado = {}
+    monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: df)
+    monkeypatch.setattr(gold_job.iceberg, "escribir_merge",
+                        lambda spark, df, tabla, llave: llamado.update(
+                            spark=spark, df=df, tabla=tabla, llave=llave) or "tabla")
+
+    assert gold_job.paso_modelo_factura(object(), object(), facturas=entradas) == "tabla"
+    assert llamado["tabla"] == "modelo_factura" and llamado["llave"] == ("factura_id",)
+
+
+def test_deduplicar_facturas_conserva_una_fila_determinista_por_llave(spark):
+    base = spark.createDataFrame([( "f2", 2), ("f1", 2), ("f1", 1)],
+                                 "factura_id string, valor int")
+    una = gold_job.deduplicar_facturas(base)
+    dos = gold_job.deduplicar_facturas(base)
+    a = [(r.factura_id, r.valor) for r in una.orderBy("factura_id").take(10)]
+    b = [(r.factura_id, r.valor) for r in dos.orderBy("factura_id").take(10)]
+
+    assert a == b == [("f1", 1), ("f2", 2)]
+
+
+def test_modelos_complementarios_solo_extraen_muestras_acotadas():
+    from types import SimpleNamespace
+
+    class DF:
+        columns = ["id", "valor"]
+
+        def select(self, *columnas):
+            assert columnas == ("id", "valor")
+            return self
+
+        def take(self, limite):
+            assert limite == 3
+            return [SimpleNamespace(asDict=lambda recursive=True: {"id": "interno", "valor": 1})]
+
+    muestra = gold_job._muestra_pandas_acotada(DF(), ["id", "valor"], "prueba", limite=2)
+    assert muestra.to_dict("records") == [{"id": "interno", "valor": 1}]
+
+
+def test_modelos_complementarios_fallan_si_la_muestra_supera_el_limite():
+    from types import SimpleNamespace
+
+    class DF:
+        columns = ["id"]
+
+        def select(self, *columnas):
+            return self
+
+        def take(self, limite):
+            return [SimpleNamespace(asDict=lambda recursive=True: {"id": i}) for i in range(limite)]
+
+    with pytest.raises(ValueError, match="límite seguro"):
+        gold_job._muestra_pandas_acotada(DF(), ["id"], "prueba", limite=2)
+
+
+def test_s12_puntua_facturas_deduplicadas(monkeypatch):
+    from pyspark.ml import PipelineModel
+    from src.models import mllib, registro
+
+    original = object()
+    deduplicada = object()
+    puntuadas = object()
+    capturado = {}
+    monkeypatch.setattr(registro, "vigente", lambda: {"ruta": "modelo", "umbral": 0.5,
+                                                       "version": "s12-test", "metricas": {}})
+    monkeypatch.setattr(PipelineModel, "load", staticmethod(lambda _ruta: "pipeline"))
+    monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: deduplicada if df is original else df)
+    monkeypatch.setattr(mllib, "puntuar_s12",
+                        lambda df, *_a: capturado.update(entrada_puntuacion=df) or puntuadas)
+    monkeypatch.setattr(mllib, "alertas_s12",
+                        lambda p, df: capturado.update(entrada_alertas=df) or "alertas")
+    monkeypatch.setattr(iceberg, "escribir_merge", lambda *_a, **_k: "tabla")
+
+    r = gold_job.paso_modelo_s12(object(), object(), facturas=original)
+
+    assert r["tabla"] == "tabla"
+    assert capturado == {"entrada_puntuacion": deduplicada, "entrada_alertas": deduplicada}
 
 
 FILAS_COMPRAS_WR06 = [

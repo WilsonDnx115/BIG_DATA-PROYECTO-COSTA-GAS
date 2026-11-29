@@ -9,6 +9,8 @@ Un archivo YAML por tabla. Es la única fuente de verdad del esquema (base B5 y 
 02:24–02:38 UTC, medidas en
 [`calidad_carga_inicial.md`](../docs/evidencias/calidad_carga_inicial.md).
 
+Excepción: el conteo de `distribuidores` se actualiza con la corrida AWS del 28/11/2026.
+
 ```powershell
 aws s3 cp s3://costagas-trujillo-lake-upao-g4-2026/silver/_control/ .\_control\ --recursive --profile costagas-gobierno
 ```
@@ -24,7 +26,7 @@ registro. No hay pérdida de datos.
 |---|---|---|---|
 | `clientes` | 66 984 | 3 hojas de `CLIENTES TOTAL.xlsx` | `CLIENTES AGOSTO.xls`: su hoja empieza en datos |
 | `compras_glp` | 1 495 | `COMPRAS MENSUALES.xlsx` (1 066), `COMPRAS TOTAL 2020.xlsx` (429) | La hoja SETIEMBRE de 2020, sin encabezado |
-| `distribuidores` | 1 285 | 7 hojas de los dos libros de distribuidores: maestra (587), por envasadora (456), MEGA GAS almacenes (131) y MEGA GAS relación (111) | — |
+| `distribuidores` | **1 285 en AWS** (2 244 en el perfil local) | 7 fuentes/hojas del contrato; AWS: 2 172 filas leídas y 1 285 escritas a Silver | — |
 | `gastos` | 16 322 | `GASTOS FLOTA` (13 600), `OTROS GASTOS` (1 043), `CO01/Sheet1` (1 679) | El gasto por unidad de `OTROS GASTOS` y de `CO01`: no traen placa ([evidencia](../docs/evidencias/gastos_posiciones.md)) |
 | `pedidos_proveedor` | 1 150 | PETROPERU (108), SOLGAS (474), **PRIMAX (523)**, PLUSPETROL (45) | `fecha_vence` de PRIMAX, que no tiene esa columna ([evidencia](../docs/evidencias/primax_posiciones.md)) |
 | `produccion_diaria` | 32 | `ProduccionReal-Cap Efec (Octub)`, **31 días de oct-2018** | Los demás meses y el piloto 2020: la entrega no los trae ([evidencia](../docs/evidencias/produccion_diaria_en_la_entrega.md)) |
@@ -35,6 +37,13 @@ registro. No hay pérdida de datos.
 
 `COMPRAS MENSUALES (1).xlsx` es copia de `COMPRAS MENSUALES.xlsx` y no suma: el patrón del
 contrato no la toma, y en AWS la Lambda de ingesta la rechaza sola por su huella SHA-256.
+
+El perfil local de 2 244 y el control AWS de 2 172 son conteos de corridas distintas; el total
+oficial cargado en Silver es 1 285. En AWS hubo 1 286 filas efectivas antes de filtros y una fila
+se excluyó al formar la salida. La hoja `MEGA GAS` de `distribuidores_mega_gas_relacion` recorrió
+996 filas y produjo 111 efectivas; la otra fuente `MEGA GAS` produjo 131. El contrato de relación
+deja pendiente la hoja 2 del libro de almacenes porque sus columnas no estan documentadas. La
+base oficial de control es `silver/_control/distribuidores/*.json`.
 
 Cada contrato lista su propio pendiente en la clave `pendiente`.
 

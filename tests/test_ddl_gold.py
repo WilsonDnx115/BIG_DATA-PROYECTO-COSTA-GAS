@@ -62,7 +62,8 @@ def ddl(tabla: str) -> Path:
 
 
 def test_hay_un_ddl_por_tabla_declarada():
-    # 15 desde que W07 agrego gold_fact_unidad_mes.sql (PR #32).
+    # 15 DDL: 14 tablas de Gold mas la tabla de control `calidad_silver`,
+    # catalogada en el mismo esquema. La 15a entro con W07, gold_fact_unidad_mes.sql (PR #32).
     assert len(ARCHIVOS) == 15, [a.name for a in ARCHIVOS]
 
 

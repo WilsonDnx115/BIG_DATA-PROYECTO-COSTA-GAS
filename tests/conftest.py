@@ -7,6 +7,10 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("SEUDONIMO_SAL", "sal-de-prueba")
+# Glue 5.0 usa Spark 3.5 y PySpark trae su Spark compatible. Un SPARK_HOME global
+# apuntando a Spark 4 hace que las pruebas arranquen una JVM incompatible; quitarlo
+# solo del proceso de pytest no altera la configuración de Windows.
+os.environ.pop("SPARK_HOME", None)
 # Spark arma su URL interna con el nombre del equipo y un guion bajo la invalida
 # («Invalid Spark URL: spark://HeartbeatReceiver@Laptop_Anghelo»). Sin esto, en esas
 # maquinas la sesion ni siquiera arranca.
@@ -14,8 +18,11 @@ os.environ.setdefault("SPARK_LOCAL_HOSTNAME", "localhost")
 
 # Los paquetes de Spark se resuelven al arrancar la JVM, no al crear la sesión:
 # si se piden después, Iceberg queda fuera del classpath. Por eso se declaran
-# aquí, antes de que cualquier prueba cree una sesión.
-if importlib.util.find_spec("pyspark") is not None:
+# aquí, antes de que CI cree la sesión. En local el acceso a Maven puede quedarse
+# esperando; allí corren las pruebas Spark normales y se omiten explícitamente
+# solo las pruebas que necesitan Iceberg.
+_CI = os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}
+if _CI and importlib.util.find_spec("pyspark") is not None:
     from src.glue.iceberg import PAQUETE
 
     os.environ.setdefault("PYSPARK_SUBMIT_ARGS", f"--packages {PAQUETE} pyspark-shell")
@@ -43,8 +50,11 @@ def _spark_no_disponible() -> str | None:
         # asi que no basta con atrapar el error al crearla: hay que comprobarlo antes
         # para que el motivo de la omision sea el de verdad.
         hadoop = os.environ.get("HADOOP_HOME")
-        if not (hadoop and Path(hadoop, "bin", "winutils.exe").exists()):
-            return "falta winutils.exe en HADOOP_HOME: Spark no accede al disco en Windows"
+        bin_hadoop = Path(hadoop, "bin") if hadoop else None
+        if not (bin_hadoop and (bin_hadoop / "winutils.exe").exists()
+                and (bin_hadoop / "hadoop.dll").exists()):
+            return ("Hadoop nativo incompleto en HADOOP_HOME (se requieren winutils.exe y "
+                    "hadoop.dll); Spark no puede leer archivos locales en Windows")
     return None
 
 
@@ -67,13 +77,33 @@ def spark(tmp_path_factory):
     # arranca sin pyspark y el driver se queda esperando el saludo:
     # «Python worker failed to connect back» (asi fallaba test_dimensiones.py en
     # Windows). `sys.executable` es el interprete que ya tiene todo instalado.
-    os.environ["PYSPARK_PYTHON"] = sys.executable
-    os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
-    almacen = "file:///" + tmp_path_factory.mktemp("almacen").as_posix().lstrip("/")
-    from src.glue.gold_job import crear_sesion
+    python_exec = sys.executable
+    if os.name == "nt":
+        # Spark lanza workers desde Java; la ruta del venv bajo `C:\BIG DATA` lleva
+        # espacios y el launcher de Windows no siempre la tokeniza como ejecutable.
+        # El alias 8.3 apunta al mismo archivo y evita ese fallo del worker.
+        import ctypes  # noqa: PLC0415
 
+        corto = ctypes.create_unicode_buffer(32768)
+        if ctypes.windll.kernel32.GetShortPathNameW(python_exec, corto, len(corto)):
+            python_exec = corto.value
+    os.environ["PYSPARK_PYTHON"] = python_exec
+    os.environ["PYSPARK_DRIVER_PYTHON"] = python_exec
+    almacen = "file:///" + tmp_path_factory.mktemp("almacen").as_posix().lstrip("/")
     try:
-        s = crear_sesion(almacen, almacen=almacen, tipo="hadoop", app="tests")
+        if _CI:
+            from src.glue.gold_job import crear_sesion  # noqa: PLC0415
+
+            s = crear_sesion(almacen, almacen=almacen, tipo="hadoop", app="tests")
+        else:
+            from pyspark.sql import SparkSession  # noqa: PLC0415
+
+            s = (SparkSession.builder.master("local[2]").appName("tests")
+                 .config("spark.sql.shuffle.partitions", "2")
+                 .config("spark.sql.session.timeZone", "America/Lima")
+                 .config("spark.driver.host", "127.0.0.1")
+                 .config("spark.ui.enabled", "false")
+                 .getOrCreate())
     except Exception as e:                      # noqa: BLE001
         pytest.skip(f"no se pudo iniciar Spark local: {e}")
     yield s
@@ -83,4 +113,6 @@ def spark(tmp_path_factory):
 @pytest.fixture(scope="session")
 def spark_iceberg(spark):
     """La misma sesión: el catálogo `glue_catalog` apunta a una carpeta temporal."""
+    if not _CI:
+        pytest.skip("Iceberg necesita resolver runtime de Maven; las pruebas completas corren en CI")
     return spark

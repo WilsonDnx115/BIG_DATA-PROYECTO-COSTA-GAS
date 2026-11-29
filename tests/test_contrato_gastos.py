@@ -56,6 +56,7 @@ def test_la_columna_placa_de_otros_gastos_no_se_mapea_a_placa_norm():
     destinos = dict(fuente.columnas)
     assert "placa_norm" not in destinos.values()
     assert any(d == "unidad_codigo" for d in destinos.values())
+    assert fuente.placa == "no_aplica"
 
 
 def test_la_evidencia_de_las_posiciones_existe_y_el_contrato_la_cita():
@@ -99,6 +100,7 @@ def test_las_tres_hojas_de_gasto_estan_declaradas():
 
     co01 = por_id["gastos_proyecto_2019"]
     assert co01.por_posicion and "placa_norm" not in co01.posiciones   # no tiene placa
+    assert co01.placa == "no_aplica"
 
 
 def test_el_ddl_versionado_es_el_del_contrato():

@@ -68,6 +68,7 @@ class Fuente:
     posiciones: dict[str, int] = field(default_factory=dict)  # nombre estándar → índice de columna
     exigir: tuple[str, ...] = ()
     anio: int | None = None
+    placa: str | None = None
 
     @property
     def por_posicion(self) -> bool:
@@ -125,6 +126,9 @@ def _fuente(ruta: Path, f: dict) -> Fuente:
     if tiene_nombres == tiene_posiciones:
         raise ValueError(f"{ruta.name}: la fuente «{f['id']}» declara sus columnas "
                          f"por nombre o por posicion, y tiene que ser una de las dos")
+    placa = f.get("placa")
+    if placa not in (None, "requerida", "no_aplica"):
+        raise ValueError(f"{ruta.name}: {f['id']}: placa debe ser 'requerida' o 'no_aplica'")
 
     posiciones = {}
     if tiene_posiciones:
@@ -140,7 +144,7 @@ def _fuente(ruta: Path, f: dict) -> Fuente:
         fila_encabezado=int(f.get("fila_encabezado", 0)),
         columnas={normalizar_encabezado(k): v for k, v in (f.get("columnas") or {}).items()},
         primera_fila=int(f.get("primera_fila", 0)), posiciones=posiciones,
-        exigir=tuple(f.get("exigir", ())), anio=f.get("anio"))
+        exigir=tuple(f.get("exigir", ())), anio=f.get("anio"), placa=placa)
 
 
 def _leer(ruta: Path) -> Contrato:

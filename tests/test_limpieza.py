@@ -56,6 +56,24 @@ def test_asiento_ajuste():
     assert not L.es_asiento_ajuste(-100, 9095)
 
 
+def test_placa_antigua_se_normaliza_solo_en_los_dos_formatos_medidos():
+    assert L.parsear_placa("T-12345 CAMION") == ("T12345", None, None)
+    assert L.parsear_placa("12345 T") == ("12345T", None, None)
+    assert L.es_placa_formato_antiguo("T-12345 CAMION")
+    assert L.es_placa_formato_antiguo("12345 T")
+    assert L.es_placa_formato_antiguo("A12345")
+    assert not L.es_placa_recuperada_formato_antiguo("A12345")
+    assert not L.es_placa_recuperada_formato_antiguo("A 12345")
+    assert L.es_placa_recuperada_formato_antiguo("12345A")
+    assert L.es_placa_recuperada_formato_antiguo("A1-2345")
+    assert L.es_placa_recuperada_formato_antiguo("A1234-5")
+    assert L.parsear_placa("T1234") == (None, None, "T1234")
+    # El parser v6 ya acepta el patrón histórico general de 3+3; la regla nueva
+    # solo añade recuperación de formatos antiguos medidos en el maestro.
+    assert L.parsear_placa("123456") == ("123456", None, None)
+    assert not L.es_placa_formato_antiguo("T1A-123")
+
+
 def test_seudonimizar_determinista_y_sin_dato():
     h = L.seudonimizar("CONDUCTOR X", sal="s")
     assert h == L.seudonimizar("conductor x ", sal="s") and len(h) == 16

@@ -46,6 +46,43 @@ def _pandas(df, columnas, limite: int = 100_000) -> pd.DataFrame:
     return pd.DataFrame([r.asDict() for r in filas], columns=list(columnas))
 
 
+def evaluar_modelos(modelo_factura, alertas_regla: pd.DataFrame | None = None) -> dict:
+    """Evaluación inicial y hacia adelante con matrices, bootstrap, PR-AUC y regla S2+S6."""
+    inicial = mllib.evaluar_2022_2023(modelo_factura, alertas_regla=alertas_regla)
+    if inicial.get("estado") == "evaluado":
+        y, pred = metricas.pares_desde_matriz(**{
+            k: int(inicial[k]) for k in ("tp", "fp", "fn", "tn")})
+        inicial["precision_ic_bootstrap"] = metricas.bootstrap_precision(y, pred)
+    else:
+        inicial["precision_ic_bootstrap"] = None
+    mensual = mllib.evaluar_s12(modelo_factura, inicio=config.INICIO_EVAL_ADELANTE,
+                                fin="2023-07", alertas_regla=alertas_regla)
+    acumulado = metricas.acumular(mensual)
+    comparacion = metricas.acumular_comparacion(mensual)
+
+    def promedio_ponderado(columna: str):
+        pares = [(float(r[columna]), int(r["n_prueba"])) for _, r in mensual.iterrows()
+                 if r.get("estado") == "evaluado" and pd.notna(r.get(columna))
+                 and int(r.get("n_prueba") or 0) > 0]
+        denominador = sum(n for _, n in pares)
+        return sum(v * n for v, n in pares) / denominador if denominador else None
+
+    supera = (comparacion or {}).get("modelo_supera_a_la_regla")
+    return {
+        "estado": "evaluado" if acumulado["meses_evaluados"] else "sin_meses_evaluables",
+        "evaluacion_2022_2023": inicial,
+        "ventana_hacia_adelante": {"inicio": config.INICIO_EVAL_ADELANTE, "fin": "2023-07"},
+        "matriz_acumulada": acumulado,
+        "comparacion_s2_s6": comparacion,
+        "pr_auc_mllib_ponderada": promedio_ponderado("pr_auc_mllib"),
+        "precision_promedio_ponderada": promedio_ponderado("precision_promedio"),
+        "resultados_mensuales": mensual.to_dict("records"),
+        "usa_regla": supera is not True,
+        "motivo_usa_regla": ("RF no supera la precisión de S2+S6 o la comparación no es evaluable"
+                             if supera is not True else None),
+    }
+
+
 def entrenar(modelo_factura, corte: str) -> dict:
     """Pasos 1 a 4. Devuelve el modelo, el umbral, las métricas de validación y los cortes."""
     from pyspark.sql import functions as F  # noqa: PLC0415
@@ -58,16 +95,28 @@ def entrenar(modelo_factura, corte: str) -> dict:
     if clases != {0.0, 1.0}:
         return {"estado": "no_evaluable_entrenamiento_sin_dos_clases", "corte": str(corte)}
 
-    modelo = mllib.entrenar_clasificador_s12(entrenamiento.withColumn("madura", F.lit(True)))
+    grilla = mllib.elegir_hiperparametros(entrenamiento, validacion)
+    if grilla["elegida"] is None:
+        return {"estado": "no_evaluable_grilla_vacia", "corte": str(corte), "grilla": grilla}
+    elegido = grilla["elegida"]
+    modelo = mllib.entrenar_clasificador_s12(entrenamiento.withColumn("madura", F.lit(True)),
+                                            elegido["numTrees"], elegido["maxDepth"])
+    referencias = mllib.entrenar_referencias(entrenamiento.withColumn("madura", F.lit(True)))
     pares = mllib._probabilidades(modelo, validacion)  # noqa: SLF001
     umbral = mllib.elegir_umbral(pares)
     pr_auc = metricas.pr_auc_mllib(modelo.transform(mllib.preparar_variables(validacion)))
     cortes = deriva.deciles_entrenamiento(_pandas(entrenamiento, VARIABLES_DERIVA), VARIABLES_DERIVA)
     return {"estado": "entrenado", "corte": str(corte), "modelo": modelo, "umbral": umbral["umbral"],
+            "grilla": grilla,
             "metricas": {"precision": umbral["precision"], "recall": umbral["recall"],
                          "cumple_meta": umbral["cumple_meta"], "pr_auc": pr_auc,
                          "umbral": umbral["umbral"], "n_entrenamiento": entrenamiento.count(),
-                         "n_validacion": validacion.count(), "cortes_deriva": cortes}}
+                         "n_validacion": validacion.count(), "cortes_deriva": cortes,
+                         "rf_num_trees": elegido["numTrees"],
+                         "rf_max_depth": elegido["maxDepth"],
+                         "importancias_rf": mllib.importancias(modelo),
+                         "reglas_arbol": mllib.reglas(referencias["arbol"]),
+                         "importancias_arbol": mllib.importancias(referencias["arbol"])}}
 
 
 def entrenar_y_registrar(modelo_factura, corte: str, base: str | None = None,
@@ -76,7 +125,8 @@ def entrenar_y_registrar(modelo_factura, corte: str, base: str | None = None,
     resultado = entrenar(modelo_factura, corte)
     if resultado["estado"] != "entrenado":
         return {**resultado, "promovido": False}
-    ficha = registro.guardar(resultado["modelo"], resultado["metricas"], base=base, fecha=str(corte),
+    metricas_registro = {**resultado["metricas"], "grilla_rf": resultado.get("grilla")}
+    ficha = registro.guardar(resultado["modelo"], metricas_registro, base=base, fecha=str(corte),
                              umbral=resultado["umbral"])
     promovido = registro.promover_si_mejora(ficha, actual=actual, base=base)
     return {"estado": "registrado", "ficha": ficha, "promovido": promovido}

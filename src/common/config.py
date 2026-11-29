@@ -119,6 +119,9 @@ RECALL_MIN_RETADOR = _env_float("RECALL_MIN_RETADOR", 0.50)  # el retador no ree
 REVISIONES_REENTRENO = _env_int("REVISIONES_REENTRENO", 20)  # revisiones nuevas que adelantan el reentrenamiento
 RF_ARBOLES = _env_int("RF_ARBOLES", 100)
 RF_PROFUNDIDAD = _env_int("RF_PROFUNDIDAD", 6)
+# Grilla de selección RF de la Tabla 4.6b (informe v18): precisión con recall >= 0.50.
+RF_GRILLA_ARBOLES = tuple(int(x) for x in _env("RF_GRILLA_ARBOLES", "50,100").split(","))
+RF_GRILLA_PROFUNDIDAD = tuple(int(x) for x in _env("RF_GRILLA_PROFUNDIDAD", "4,6,8").split(","))
 # Árbol de decisión que explica las reglas a la gerencia (informe v16, 4.3): 3 niveles dan reglas
 # de hasta 3 condiciones, que se leen sin software; más profundo deja de ser legible.
 ARBOL_PROFUNDIDAD = _env_int("ARBOL_PROFUNDIDAD", 3)

@@ -58,6 +58,12 @@ def test_las_metas_salen_de_config_y_no_de_numeros_sueltos():
     assert cs.METAS["scop_presente"] == ("META_SCOP_COMPRAS", config.META_SCOP_COMPRAS)
 
 
+def test_fuentes_sin_placa_se_derivan_de_los_contratos():
+    assert cs.fuentes_sin_placa() == {
+        "gastos": ("otros_gastos_2020", "gastos_proyecto_2019")
+    }
+
+
 def test_el_esquema_declara_lo_que_escribe_procesar():
     # `cs.esquema()` construye un StructType, asi que importa pyspark aunque esta prueba
     # no abra ninguna sesion de Spark. No usa el fixture `spark`, que es quien omite por

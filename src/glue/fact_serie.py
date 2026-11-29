@@ -29,14 +29,14 @@ import pandas as pd
 from src.common import config
 from src.models import detector
 
-COLUMNAS = ["entidad_tipo", "entidad_id", "grupo", "granularidad", "periodo", "anio", "mes",
+COLUMNAS = ["entidad_tipo", "entidad_id", "grupo", "granularidad", "periodo",
             "valor_real", "valor_esperado", "residuo", "z", "cusum", "ewma", "estado",
-            "periodo_inicio", "kg_acumulados", "soles_acumulados"]
+            "periodo_inicio", "kg_acumulados", "soles_acumulados", "anio", "mes"]
 
 ESQUEMA = ("entidad_tipo string, entidad_id string, grupo string, granularidad string, periodo date, "
-           "anio int, mes int, valor_real double, valor_esperado double, residuo double, z double, "
+           "valor_real double, valor_esperado double, residuo double, z double, "
            "cusum double, ewma double, estado string, periodo_inicio date, kg_acumulados double, "
-           "soles_acumulados double")
+           "soles_acumulados double, anio int, mes int")
 
 
 # --- Núcleo en pandas (lo que corre dentro de cada tarea) ----------------------------
@@ -81,6 +81,23 @@ def unidades_mes_pandas(unidad_mes: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def unidades_mes_spark(unidad_mes):
+    """`fact_unidad_mes` de Spark → entrada mensual del detector, sin traer datos al driver."""
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    valor = (F.when(F.col("rol") == "reparto", F.col("kg_vendidos"))
+             .when(F.col("rol") == "transporte", F.col("kg_transportados")))
+    periodo = F.make_date(F.col("anio").cast("int"), F.col("mes").cast("int"), F.lit(1))
+    return (unidad_mes
+            .filter(F.col("rol").isin("reparto", "transporte"))
+            .select(F.lit("unidad").alias("entidad_tipo"),
+                    F.col("unidad_id").alias("entidad_id"), F.col("rol").alias("grupo"),
+                    F.lit("mes").alias("granularidad"), periodo.alias("periodo"),
+                    valor.cast("double").alias("valor"))
+            .filter(F.col("periodo").isNotNull() & F.col("valor").isNotNull()
+                    & (F.col("valor") > 0)))
+
+
 def _semanas(df: pd.DataFrame, entidad: str, entidad_tipo: str, grupo: str) -> pd.DataFrame:
     """Suma kg de GLP por entidad y semana (lunes de la semana ISO)."""
     v = df[df["es_glp"].fillna(False).astype(bool)].copy()
@@ -95,6 +112,24 @@ def unidades_semana_pandas(ventas_detalle: pd.DataFrame) -> pd.DataFrame:
     """ventas_detalle de Silver → kg de GLP vendidos por unidad de reparto y semana."""
     v = ventas_detalle.dropna(subset=["placa_norm"])
     return _semanas(v, "placa_norm", "unidad", "reparto")
+
+
+def unidades_semana_spark(ventas_detalle):
+    """Ventas Silver → kg GLP por unidad y semana ISO, agregados en Spark."""
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    return (ventas_detalle
+            .filter((F.col("es_glp") == F.lit(True)) & F.col("placa_norm").isNotNull()
+                    & F.col("fecha").isNotNull() & F.col("kg").isNotNull() & (F.col("kg") > 0))
+            .withColumn("_fecha", F.to_date("fecha"))
+            .withColumn("_periodo", F.to_date(F.date_trunc("week", F.col("_fecha").cast("timestamp"))))
+            .groupBy("placa_norm", "_periodo")
+            .agg(F.sum(F.col("kg").cast("double")).alias("valor"))
+            .select(F.lit("unidad").alias("entidad_tipo"),
+                    F.col("placa_norm").alias("entidad_id"), F.lit("reparto").alias("grupo"),
+                    F.lit("semana").alias("granularidad"), F.col("_periodo").alias("periodo"),
+                    "valor")
+            .filter(F.col("valor") > 0))
 
 
 def bajar_a_vendedor_y_cliente(ventas_detalle: pd.DataFrame, serie_unidades: pd.DataFrame) -> pd.DataFrame:

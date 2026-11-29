@@ -70,7 +70,7 @@ def _indexador():
     return StringIndexer(inputCol="proveedor_id", outputCol="proveedor_idx", handleInvalid="keep")
 
 
-def pipeline_s12():
+def pipeline_s12(arboles: int | None = None, profundidad: int | None = None):
     """Pipeline del Random Forest (Tabla 4.6)."""
     from pyspark.ml import Pipeline  # noqa: PLC0415
     from pyspark.ml.classification import RandomForestClassifier  # noqa: PLC0415
@@ -78,7 +78,8 @@ def pipeline_s12():
 
     ensamblador = VectorAssembler(inputCols=columnas_de_entrada() + ["proveedor_idx"], outputCol="features")
     bosque = RandomForestClassifier(labelCol=ETIQUETA, featuresCol="features", weightCol=PESO,
-                                    numTrees=config.RF_ARBOLES, maxDepth=config.RF_PROFUNDIDAD,
+                                    numTrees=arboles or config.RF_ARBOLES,
+                                    maxDepth=profundidad or config.RF_PROFUNDIDAD,
                                     seed=config.SEMILLA)
     return Pipeline(stages=[_indexador(), ensamblador, bosque])
 
@@ -119,9 +120,36 @@ def conjunto_de_entrenamiento(modelo_factura):
     return pesos_clase(preparar_variables(maduras))
 
 
-def entrenar_clasificador_s12(modelo_factura):
+def entrenar_clasificador_s12(modelo_factura, arboles: int | None = None,
+                              profundidad: int | None = None):
     """Random Forest ajustado solo con las etiquetas maduras. Devuelve el PipelineModel."""
-    return pipeline_s12().fit(conjunto_de_entrenamiento(modelo_factura))
+    return pipeline_s12(arboles, profundidad).fit(conjunto_de_entrenamiento(modelo_factura))
+
+
+def elegir_hiperparametros(entrenamiento, validacion) -> dict:
+    """Evalúa la grilla de la Tabla 4.6b en validación temporal, nunca en la prueba."""
+    filas = []
+    for arboles in config.RF_GRILLA_ARBOLES:
+        for profundidad in config.RF_GRILLA_PROFUNDIDAD:
+            modelo = entrenar_clasificador_s12(entrenamiento, arboles, profundidad)
+            umbral = elegir_umbral(_probabilidades(modelo, validacion))
+            filas.append({"numTrees": arboles, "maxDepth": profundidad,
+                          "precision": umbral["precision"], "recall": umbral["recall"],
+                          "umbral": umbral["umbral"], "cumple_recall":
+                          umbral["recall"] is not None and umbral["recall"] >= config.RECALL_MIN_RETADOR})
+    if not filas:
+        return {"tabla": [], "elegida": None, "criterio": "sin combinaciones evaluables"}
+    con_recall = [f for f in filas if f["cumple_recall"]]
+    if con_recall:
+        elegida = max(con_recall, key=lambda f: (f["precision"] or 0.0,
+                                                f["recall"] or 0.0,
+                                                -f["numTrees"], -f["maxDepth"]))
+        criterio = "mayor precisión entre combinaciones con recall >= RECALL_MIN_RETADOR"
+    else:
+        elegida = max(filas, key=lambda f: (f["recall"] if f["recall"] is not None else -1.0,
+                                            f["precision"] if f["precision"] is not None else -1.0))
+        criterio = "ninguna alcanzó recall mínimo; se eligió la de mayor recall y se reporta"
+    return {"tabla": filas, "elegida": elegida, "criterio": criterio}
 
 
 def entrenar_referencias(modelo_factura) -> dict:
@@ -206,7 +234,8 @@ def elegir_umbral(pares, meta: float = config.META_PRECISION) -> dict:
     return max(candidatos, key=lambda c: (c["precision"], -c["umbral"]))
 
 
-def evaluar_corte(modelo_factura, corte, prueba, meses_validacion: int = config.MESES_VALIDACION) -> dict:
+def evaluar_corte(modelo_factura, corte, prueba, meses_validacion: int = config.MESES_VALIDACION,
+                  alertas_regla=None) -> dict:
     """Entrena, elige el umbral y puntúa la prueba con lo que se sabía el día `corte`.
 
     Solo se usan etiquetas maduras antes del corte (fecha_madurez < corte). De ellas, los
@@ -224,11 +253,14 @@ def evaluar_corte(modelo_factura, corte, prueba, meses_validacion: int = config.
     inicio_val = _primer_dia(*meses[-meses_validacion])
     entrenamiento = conocidas.filter(F.col("fecha") < F.lit(str(inicio_val)).cast("date"))
     validacion = conocidas.filter(F.col("fecha") >= F.lit(str(inicio_val)).cast("date"))
-    return {**resultado, **entrenar_validar_probar(entrenamiento, validacion, prueba)}
+    return {**resultado, **entrenar_validar_probar(entrenamiento, validacion, prueba,
+                                                    alertas_regla=alertas_regla)}
 
 
-def entrenar_validar_probar(entrenamiento, validacion, prueba) -> dict:
+def entrenar_validar_probar(entrenamiento, validacion, prueba, alertas_regla=None) -> dict:
     """Entrena con `entrenamiento`, elige el umbral en `validacion` y puntúa `prueba` sin tocarlo."""
+    import pandas as pd  # noqa: PLC0415
+    from pyspark.ml.functions import vector_to_array  # noqa: PLC0415
     from pyspark.sql import functions as F  # noqa: PLC0415
 
     clases = {r[ETIQUETA] for r in entrenamiento.select(ETIQUETA).distinct().take(3)}
@@ -236,13 +268,37 @@ def entrenar_validar_probar(entrenamiento, validacion, prueba) -> dict:
         return {"estado": "no_evaluable_entrenamiento_sin_dos_clases"}
     modelo = entrenar_clasificador_s12(entrenamiento.withColumn("madura", F.lit(True)))
     umbral = elegir_umbral(_probabilidades(modelo, validacion))
-    m = matriz(_probabilidades(modelo, prueba), umbral["umbral"]) if umbral["umbral"] is not None else {}
+    if umbral["umbral"] is None:
+        return {"estado": "no_evaluable_validacion_sin_umbral"}
+
+    from src.models import metricas  # noqa: PLC0415
+
+    puntuado = modelo.transform(preparar_variables(prueba))
+    filas = (puntuado.select("factura_id", F.col(ETIQUETA).alias("y"),
+                             vector_to_array("probability").getItem(1).alias("prob"))
+             .take(100_000))
+    if len(filas) != prueba.count():
+        raise ValueError("la evaluación excede el límite seguro de 100 000 facturas")
+    ids = [str(r["factura_id"]) for r in filas]
+    y = [int(r["y"]) for r in filas]
+    prob = [float(r["prob"]) for r in filas]
+    pred = [int(p >= umbral["umbral"]) for p in prob]
+    m = matriz(list(zip(prob, y)), umbral["umbral"])
+    pr_auc = metricas.pr_auc_mllib(modelo.transform(preparar_variables(prueba)))
+    promedio = metricas.precision_promedio(y, prob)
+    comparacion = None
+    if alertas_regla is not None:
+        pred_regla = metricas.regla_s2_s6(pd.Series(ids), alertas_regla)
+        comparacion = metricas.comparar_con_regla(y, pred, pred_regla)
     return {"estado": "evaluado", "umbral": umbral["umbral"],
             "precision_validacion": umbral["precision"], "recall_validacion": umbral["recall"],
-            "cumple_meta": umbral["cumple_meta"], **m}
+            "cumple_meta": umbral["cumple_meta"], "pr_auc_mllib": pr_auc,
+            "precision_promedio": promedio, "comparacion_regla": comparacion,
+            "n_prueba": len(filas), **m}
 
 
-def evaluar_s12(modelo_factura, inicio: str = config.INICIO_EVAL_ADELANTE, fin: str | None = None):
+def evaluar_s12(modelo_factura, inicio: str = config.INICIO_EVAL_ADELANTE, fin: str | None = None,
+                alertas_regla=None):
     """Evaluación hacia adelante, mes a mes desde `inicio` (Tabla 4.7).
 
     Para cada mes M: corte = primer día de M; se entrena y se elige el umbral con lo
@@ -261,12 +317,13 @@ def evaluar_s12(modelo_factura, inicio: str = config.INICIO_EVAL_ADELANTE, fin: 
         prueba = modelo_factura.filter(
             (F.col("anio") == mes_actual.year) & (F.col("mes") == mes_actual.month)
             & F.coalesce(F.col("madura"), F.lit(False)) & F.col(ETIQUETA).isNotNull())
-        filas.append({"mes": f"{mes_actual:%Y-%m}", **evaluar_corte(modelo_factura, mes_actual, prueba)})
+        filas.append({"mes": f"{mes_actual:%Y-%m}", **evaluar_corte(
+            modelo_factura, mes_actual, prueba, alertas_regla=alertas_regla)})
         mes_actual = _sumar_meses(mes_actual, 1)
     return pd.DataFrame(filas)
 
 
-def evaluar_2022_2023(modelo_factura) -> dict:
+def evaluar_2022_2023(modelo_factura, alertas_regla=None) -> dict:
     """Evaluación inicial de la Tabla 4.7: entrena con feb-ago 2022, valida con set-dic 2022 y prueba con 2023.
 
     Es retrospectiva: usa las etiquetas ya maduras. Los meses de validación son los de la
@@ -281,7 +338,8 @@ def evaluar_2022_2023(modelo_factura) -> dict:
     prueba = maduras.filter(F.col("anio") == 2023)
     return {"evaluacion": "2022 frente a 2023", "n_entrenamiento": entrenamiento.count(),
             "n_validacion": validacion.count(), "n_prueba": prueba.count(),
-            **entrenar_validar_probar(entrenamiento, validacion, prueba)}
+            **entrenar_validar_probar(entrenamiento, validacion, prueba,
+                                      alertas_regla=alertas_regla)}
 
 
 # --- Puntuación al llegar la factura a logística (FR12; informe v17, 4.3 «Cómo se usa») -----

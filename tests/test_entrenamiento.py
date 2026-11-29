@@ -29,6 +29,8 @@ def datos(spark, monkeypatch):
     from src.common import config
 
     monkeypatch.setattr(config, "RF_ARBOLES", 10)          # solo para que la prueba corra rápido
+    monkeypatch.setattr(config, "RF_GRILLA_ARBOLES", (10,))
+    monkeypatch.setattr(config, "RF_GRILLA_PROFUNDIDAD", (4,))
     spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
     spark.conf.set("spark.sql.execution.arrow.pyspark.fallback.enabled", "false")
     return spark.createDataFrame(facturas())
@@ -56,6 +58,7 @@ def test_entrenar_deja_umbral_metricas_y_cortes(datos):
     assert m["n_validacion"] > 0 and m["n_entrenamiento"] > m["n_validacion"]
     assert 0 <= m["pr_auc"] <= 1 and m["precision"] is not None
     assert set(m["cortes_deriva"]) == set(entrenamiento.VARIABLES_DERIVA)
+    assert m["rf_num_trees"] == 10 and m["rf_max_depth"] == 4
     assert m["cortes_deriva"]["ratio_carga_capacidad"]["n"] == 0          # sin capacidad conocida: sin cortes
 
 
@@ -90,3 +93,24 @@ def test_deriva_de_las_facturas_nuevas_con_los_cortes_del_vigente():
     assert iguales["requiere_reentreno"] is False and corridas["requiere_reentreno"] is True
     pocas = entrenamiento.deriva_de_nuevas(pd.DataFrame({"kg": [1.0] * 10}), ficha)
     assert pocas["estado"] == "insuficiente" and pocas["requiere_reentreno"] is False
+
+
+def test_evaluacion_conserva_bootstrap_inicial_y_regla(monkeypatch):
+    inicial = {"estado": "evaluado", "tp": 8, "fp": 2, "fn": 2, "tn": 18,
+               "pr_auc_mllib": 0.7, "precision_promedio": 0.65}
+    comparacion = {
+        "modelo": {"tp": 8, "fp": 2, "fn": 2, "tn": 18},
+        "regla_s2_s6": {"tp": 7, "fp": 3, "fn": 3, "tn": 17},
+        "modelo_supera_a_la_regla": True,
+    }
+    mensual = pd.DataFrame([{"mes": "2023-01", "estado": "evaluado", "tp": 8, "fp": 2,
+                             "fn": 2, "tn": 18, "n_prueba": 30, "pr_auc_mllib": 0.7,
+                             "precision_promedio": 0.65, "comparacion_regla": comparacion}])
+    monkeypatch.setattr(entrenamiento.mllib, "evaluar_2022_2023", lambda *_a, **_k: dict(inicial))
+    monkeypatch.setattr(entrenamiento.mllib, "evaluar_s12", lambda *_a, **_k: mensual)
+
+    r = entrenamiento.evaluar_modelos(object())
+
+    assert r["evaluacion_2022_2023"]["precision_ic_bootstrap"]["precision"] == pytest.approx(0.8)
+    assert r["matriz_acumulada"]["bootstrap"]["li"] is not None
+    assert r["usa_regla"] is False and r["comparacion_s2_s6"]["modelo_supera_a_la_regla"] is True
