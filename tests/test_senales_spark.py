@@ -304,7 +304,7 @@ def test_llave_factura_normaliza_las_diez_razones_sociales_y_marcas(spark):
     esperadas = (["PRIMAX|F001|1"] * 5 + ["SOLGAS|F001|1"] * 3
                  + ["PETROPERU|F001|1"] * 3 + ["PLUSPETROL|F001|1"] * 3
                  + ["PROVEEDOR NUEVO S.A.|F001|1"])
-    assert [fila.factura_id for fila in filas] == esperadas
+    assert sorted(fila.factura_id for fila in filas) == sorted(esperadas)
 
 
 # --- FR15 · control de sobrecobros F08 ----------------------------------------------
