@@ -417,9 +417,9 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W01** · crear_tablas solo con los DDL vigentes
-- [ ] **W02** · Lambda de ingesta de landing a Bronze
-- [ ] **W03** · funcion de ingesta en el stack
+- [x] **W01** · crear_tablas solo con los DDL vigentes
+- [x] **W02** · Lambda de ingesta de landing a Bronze, con manifiesto y SHA-256
+- [x] **W03** · funcion de ingesta en el stack, region us-east-2 (ADR 0011)
 
 *Frank · análisis y modelado*
 
@@ -449,12 +449,12 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W04** · esqueleto del job de Gold con MERGE en Iceberg
-- [ ] **W05** · patron MapReduce en Spark SQL hacia gold/mr
-- [ ] **W06**
+- [x] **W04** · esqueleto del job de Gold con MERGE en Iceberg; Bronze a Silver con los cinco contratos
+- [x] **W05** · patron MapReduce en Spark SQL hacia gold/mr ([ADR 0029](docs/adr/0029-mapreduce-con-spark-sin-emr.md)); falta la evidencia del plan fisico en una corrida de Glue
+- [x] **W06** · fact_balance_planta, el balance de planta que alimenta los KPI 1 y 2
 - [ ] **W07**
-- [ ] **W08** · dimensiones del modelo estrella
-- [ ] **W09**
+- [x] **W08** · las seis dimensiones del modelo estrella, con dim_senal desde la Tabla 4.9
+- [ ] **W09** · DDL de Gold en Iceberg — **13 de las 15 tablas**; las nueve vistas estan desplegadas
 - [ ] **W10**
 - [ ] **W11**
 
@@ -486,7 +486,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 *Wilson · ingeniería de datos*
 
 - [ ] **W12**
-- [ ] **W13** · registro de modelos S12 con vigente.json
+- [x] **W13** · registro de modelos S12 con vigente.json en gold/_modelos/
 - [ ] **W14**
 - [ ] **W15**
 
@@ -519,7 +519,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 - [ ] **W16**
 - [ ] **W17**
 - [ ] **W18**
-- [ ] **W19**
+- [x] **W19** · Lambda costagas-validacion-detector y rol costagas-sim-role, acotados a sim/
 
 *Frank · análisis y modelado*
 
@@ -540,8 +540,8 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W20**
-- [ ] **W21**
+- [x] **W20** · los cinco extractores externos en Lambda
+- [x] **W21** · job de fuentes externas: GDELT, LDA de temas y mercado_mes
 - [ ] **W22** · portal y tablero — dos paginas: `portal/index.html` carga datos y ve el estado por capa, `portal/tablero.html` muestra los nueve paneles con filtros de anio, mes y rol y refresco automatico, leyendo Gold por la funcion `kpis` (lista cerrada de vistas). Las funciones pasan a servirse por CloudFront con OAC ([ADR 0032](docs/adr/0032-funciones-del-portal-por-cloudfront-con-oac.md)), que es la correccion propuesta al 403 medido en [portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md). **Falta desplegar y medirlo**: probado en local con respuestas simuladas ([tablero_web_prueba_local.md](docs/evidencias/tablero_web_prueba_local.md)), no en AWS.
 - [ ] **W23** · despliegue continuo con OIDC y aprobacion — `cd.yml` crea el change set, espera la aprobacion del environment `produccion` y luego **publica las tres cosas**: el zip del codigo, el codigo de las doce funciones y el portal, con los mismos scripts que `deploy.sh` (`infra/scripts/empaquetar_codigo.sh` y `publicar_portal.sh`). **Falta** que el titular cargue `AWS_ROL_DESPLIEGUE`, `COSTAGAS_CORREO1`, la variable `PROYECTO_SUFIJO` y cree el environment ([pedido_al_titular.md](docs/coordinacion/pedido_al_titular.md) §4); hasta entonces el flujo corre pruebas y cfn-lint y se detiene sin desplegar.
 
@@ -562,7 +562,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W24**
+- [ ] **W24** · prueba de escalabilidad (Tabla 3.11) — medida en local; **faltan las filas de AWS**
 
 *Frank · análisis y modelado*
 
