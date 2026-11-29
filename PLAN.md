@@ -451,7 +451,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 - [x] **W04** · esqueleto del job de Gold con MERGE en Iceberg; Bronze a Silver con los cinco contratos
 - [x] **W05** · patron MapReduce en Spark SQL hacia gold/mr ([ADR 0029](docs/adr/0029-mapreduce-con-spark-sin-emr.md)); falta la evidencia del plan fisico en una corrida de Glue
-- [x] **W06** · fact_balance_planta, el balance de planta que alimenta los KPI 1 y 2
+- [x] **W06** · fact_balance_planta, el balance de planta que alimenta los KPI 1 y 2. **Los dos KPI quedan sin meses publicables**, medido el 29/11/2026: `compras_glp` cubre 2020, 2022 y 2023 y `ventas_detalle` cubre 2020 y 2021, asi que solo 2020 tiene los dos lados, y ahi los universos no coinciden (planta frente a flota). No se arregla con codigo ([kpi1_cobertura_compras_ventas.md](docs/evidencias/kpi1_cobertura_compras_ventas.md))
 - [ ] **W07**
 - [x] **W08** · las seis dimensiones del modelo estrella, con dim_senal desde la Tabla 4.9
 - [x] **W09** · DDL de Gold en Iceberg — **las 15 tablas y las nueve vistas estan en el catalogo**, comprobado el 29/11/2026 con `aws glue get-tables --database-name costagas_gold` contra los 15 archivos de `sql/athena/ddl/gold_*.sql`. La nota de «13 de 15» era anterior al despliegue
