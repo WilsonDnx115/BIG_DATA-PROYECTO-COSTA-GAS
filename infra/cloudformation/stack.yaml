@@ -787,6 +787,11 @@ Resources:
                 token.actions.githubusercontent.com:sub:
                   - !Sub "repo:${RepoGithub}:ref:refs/heads/main"
                   - !Sub "repo:${RepoGithubInmutable}:ref:refs/heads/main"
+                  # El job que ejecuta el change set usa el environment «produccion»: GitHub
+                  # firma su token como ...:environment:produccion, no como la rama
+                  # (corrida cd #32 del 29/11/2026: «Not authorized to perform AssumeRoleWithWebIdentity»).
+                  - !Sub "repo:${RepoGithub}:environment:produccion"
+                  - !Sub "repo:${RepoGithubInmutable}:environment:produccion"
       ManagedPolicyArns:
         - !Sub arn:aws:iam::${AWS::AccountId}:policy/costagas-ingenieria-datos
         - !Sub arn:aws:iam::${AWS::AccountId}:policy/costagas-base
