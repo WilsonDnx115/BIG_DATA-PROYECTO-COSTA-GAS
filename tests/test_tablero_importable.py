@@ -99,3 +99,16 @@ def test_el_aprovisionamiento_de_paginas_no_deja_editar_desde_la_interfaz():
 
     assert proveedor["allowUiUpdates"] is False
     assert proveedor["type"] == "file"
+
+
+def test_el_valor_all_ya_viene_entre_comillas_para_sql():
+    """Grafana inserta el allValue tal cual, sin aplicar :sqlstring (29/11/2026: Athena
+    respondio «Column '__all' cannot be resolved»). Por eso el valor lleva sus comillas."""
+    import glob
+    import json
+
+    for f in sorted(glob.glob("dashboards/grafana/0*.json")):
+        pagina = json.load(open(f, encoding="utf-8"))
+        for v in pagina.get("templating", {}).get("list", []):
+            if v.get("includeAll"):
+                assert v.get("allValue") == "'__all'", (f, v["name"])
