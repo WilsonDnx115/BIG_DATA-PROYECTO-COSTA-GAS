@@ -1,79 +1,80 @@
-# Seguimiento de los commits de Bruno (B01-B24)
+# Seguimiento de los commits de Coordinación (BR01-BR24)
 
-Coordinación, tablero y validación ciega · rama `dev-bruno` · revisa los PR: Anghelo.
+Coordinación, tablero y validación ciega · rama `dev-bruno` · cada bloque de 6 commits entra a
+`main` por pull request que revisa otro integrante.
 
-**Última actualización:** 26/11/2026 · `dev-bruno` en `25a697b` (subida a `origin`) · `main` en `6f636c1`.
+**Última actualización:** 28/11/2026 · `main` en `f6a304c` · `dev-bruno` al día con `main`.
 
-Este archivo se actualiza en el mismo commit de cada cambio. Solo dice «hecho» lo que está en un
-commit de `dev-bruno`; «integrado» exige que el PR esté fusionado en `main`. Las casillas de
-`PLAN.md` (Fase 6) se marcan `[x]` cuando el commit entra a `main` y su prueba está verificada.
+Este archivo se actualiza en el mismo cambio que cada commit. Cada estado lleva su fecha:
 
-## Resumen
+- **integrado:** el commit está fusionado en `main` (fecha del commit y su hash);
+- **implementado en `dev-bruno`:** el cambio y sus pruebas están en la rama de trabajo, todavía
+  sin commit o sin pull request (fecha de la implementación);
+- **hecho por otro integrante:** lo entregó otra área en `main` (fecha y hash de su commit);
+- **bloqueado:** espera la entrega que se indica, con la fecha en que se identificó el bloqueo.
+
+Los commits de la primera versión del plan (B01-B24, 26/11/2026) quedan en el registro de cambios.
+La correspondencia con `PLAN.md` está en [cronograma_cierre.md](cronograma_cierre.md).
+
+## Resumen al 28/11/2026
 
 | Estado | Commits |
 |---|---|
-| Integrado en `main` | — |
-| Hecho en `dev-bruno` (sin PR) | B01, B02, B03, B10, B11, B15, B17, B18, B19 |
-| Bloqueado por otro integrante | B04, B05, B06, B07, B08, B09, B12, B13, B16 |
-| Pendiente de lo anterior | B14, B20, B21, B22, B23, B24 |
-
-**Avance:** 9 de 24 hechos en rama · 0 de 24 integrados.
+| Hecho por otro integrante | BR01, BR02, BR04, BR05, BR06, BR07, BR10 |
+| Implementado en `dev-bruno` el 28/11/2026 | BR03, BR08, BR09, BR11, BR13, BR14, BR16, BR20 |
+| Espera datos de Coordinación | BR15 (fecha y acuerdos de la reunión con Wilson sobre el ADR 0029) |
+| Bloqueado | BR12, BR17, BR18, BR19, BR21, BR22, BR23, BR24 |
 
 ## Estado por commit
 
-| ID | Asunto | Estado | Commit | Prueba | Requiere / bloqueo |
+| ID | Asunto | Estado | Fecha | Commit o evidencia | Prueba |
 |---|---|---|---|---|---|
-| B01 | CODEOWNERS, plantilla de PR y flujo de Git | hecho | `ace192a` | — (sin pruebas) | — |
-| B02 | Base del tablero en Grafana y variables | hecho | `74aa582` + fix `1edbe88` | JSON válido | Las columnas de las dimensiones las fija el DDL de W09; el tablero las toma de `COLUMNAS_GOLD` (`tests/test_vistas_sql.py`), que es el contrato que las nombra |
-| B03 | Página Resumen (5 KPI, semáforo, calidad) | hecho, **sin probar en Athena** | `8190855` | JSON válido; 1 consulta por refresco | F06 (`v_kpi_1` a `v_kpi_5`) y A10 (`calidad_silver`); W11 |
-| B04 | Página Balance y unidades | bloqueado | — | — | `fact_balance_planta` y `fact_unidad_mes` (W06, W07, W09) |
-| B05 | Página Bandeja de alertas | bloqueado | — | — | `v_alerta` (W09); datos con W12 |
-| B06 | Página Mercado | bloqueado | — | — | `mercado_mes` (W09); datos con W21 |
-| B07 | Página Semáforo de unidades | bloqueado | — | — | `v_semaforo_unidades` (F06, W09); colores con F15 |
-| B08 | Vista `v_revision_ciega` | bloqueado | — | — | DDL de `fact_alerta` y `v_alerta` (W09) |
-| B09 | Página Revisión ciega | bloqueado | — | — | B08 |
-| B10 | Estructura y estilos del portal | hecho | `6822599` | sin prueba en navegador | — |
-| B11 | Inicio de sesión SRP con Cognito | hecho, **sin probar con Cognito real** | `e7a8a52` | `node --check` sin errores | `config.js` desplegado (W22) para probarlo |
-| B12 | Subida prefirmada y estado por capa | bloqueado | — | — | W22 en `main` (funciones `firmar` y `estado`) |
-| B13 | Resumen de KPI y formulario de revisión | bloqueado | — | — | B12; funciones `kpis` y `revision` (W22) |
-| B14 | Guía de uso del portal y del tablero | pendiente | — | — | B03-B13 |
-| B15 | Protocolo de la validación ciega | hecho | `9e7982f` | — (documento) | — |
-| B16 | Seguimiento semanal del KPI 5 | bloqueado | — | — | F06 (`v_kpi_5`) |
-| B17 | Plantilla del correo del semáforo | hecho | `2715086` | 16 pruebas pasan | — (W17 la llamará) |
-| B18 | Acuerdo de los tres puntos de control | hecho, **falta conformidad de gerencia** | `efb4614` | — (documento) | Firma de la gerencia y umbrales en blanco |
-| B19 | Actas y cronograma del cierre | hecho, **faltan fechas objetivo** | `25a697b` | — (documento) | Fecha de la sustentación |
-| B20 | Pruebas del portal publicado | pendiente | — | — | W22, B13 |
-| B21 | Capturas del tablero | pendiente | — | — | B03-B09 con datos reales |
-| B22 | Guion de la demostración | pendiente | — | — | B20, B21 |
-| B23 | Estructura de la presentación | pendiente | — | — | F24, A24 |
-| B24 | Revisión final y plan de desmontaje | pendiente | — | — | Todo lo anterior |
+| BR01 | Roles de la Semana 8 | hecho por Frank | 28/11/2026 | `4ad2543` (`docs/equipo.md`) | coincide con `README.md` y `.github/CODEOWNERS` |
+| BR02 | Niveles de evidencia alineados con `revision.py` | hecho por Frank | 28/11/2026 | `754ac94` | el protocolo usa 1 a 3 (Tabla 4.8f), como `revision.py` |
+| BR03 | Etiquetas de referencia en el KPI 1 | implementado en `dev-bruno` | 28/11/2026 | `resumen.sql` lee `merma_es_supuesto` y `stock_es_supuesto`; paneles 11 y 12 en `01_resumen.json` | `tests/test_tablero_paginas.py` y `tests/test_vistas_sql.py` pasan; sin corrida en Athena |
+| BR04 | Página Balance y unidades | hecho por Anghelo | 28/11/2026 | `5ce5981` | `balance_unidades.sql` SUCCEEDED en Athena ([consultas_tablero_medidas.md](../evidencias/consultas_tablero_medidas.md)) |
+| BR05 | Página Bandeja de alertas | hecho por Anghelo | 28/11/2026 | `5ce5981` | `bandeja.sql` SUCCEEDED en Athena |
+| BR06 | Página Mercado | hecho por Wilson | 28/11/2026 | `41ec2a9` | `mercado.sql` no figura entre las consultas medidas |
+| BR07 | Página Semáforo de unidades | hecho por Anghelo | 28/11/2026 | `5ce5981` | `semaforo.sql` SUCCEEDED en Athena |
+| BR08 | Vista `v_revision_ciega` | implementado en `dev-bruno` | 28/11/2026 | `sql/athena/vistas/v_revision_ciega.sql`; `VISTAS` de `tests/test_vistas_sql.py` | 3 pruebas nuevas: no expone puntaje, probabilidad, grado ni revisiones previas; solo pendientes sin S8 |
+| BR09 | Página Revisión ciega sobre `v_revision_ciega` | implementado en `dev-bruno` | 28/11/2026 | `06_revision_ciega.json` y `sql/athena/tablero/revision_ciega.sql`; enlace por alerta al portal | `tests/test_tablero_paginas.py` pasa; sin importación en Grafana |
+| BR10 | Subida y estado por capa | hecho por Anghelo | 28/11/2026 | `757a7f2` (`portal/panel.js`) | `tests/test_portal_pagina.py`; refresca cada 10 s |
+| BR11 | KPI y formulario de revisión | implementado en `dev-bruno` | 28/11/2026 | formulario en `portal/index.html`, validación en `portal/app.js`; KPI de `757a7f2` | `tests/test_portal_revision.py`: 21 casos, ejecuta la validación en node |
+| BR12 | Guía de uso | bloqueado | 28/11/2026 | espera que BR08, BR09 y BR11 entren a `main` | — |
+| BR13 | Seguimiento semanal del KPI 5 | implementado en `dev-bruno` | 28/11/2026 | `src/reportes/kpi5.py` | `tests/test_kpi5.py`: 10 casos con Athena simulado; sin corrida real |
+| BR14 | Consultas del tablero conciliadas con Python | implementado en `dev-bruno` | 28/11/2026 | `sql/athena/queries/tablero_resumen.sql` | `tests/test_queries_tablero.py`: SQL (SQLite) y pandas dan lo mismo; fórmulas idénticas a `resumen.sql` |
+| BR15 | Acta de la decisión de EMR | espera datos de Coordinación | 28/11/2026 | el [ADR 0029](../adr/0029-mapreduce-con-spark-sin-emr.md) existe; falta la reunión real que el acta registra | — |
+| BR16 | Cronograma con el avance real | implementado en `dev-bruno` | 28/11/2026 | `cronograma_cierre.md` regenerado; 11 casillas B con `[x]` en `PLAN.md`, cada una con su commit | cada enlace relativo resuelve a un archivo que existe |
+| BR17 | Pruebas del portal publicado | bloqueado | 28/11/2026 | espera el despliegue de la corrección del 403 (ADR 0032, W22) y BR11 en `main` | — |
+| BR18 | Capturas del tablero con datos reales | bloqueado | 28/11/2026 | espera BR08 y BR09 en `main`, la conexión de Grafana con Athena (titular) y el fin del bloqueo por calidad de `fact_unidad_mes` | — |
+| BR19 | Primera semana de revisión ciega | bloqueado | 28/11/2026 | espera WR11 y BR13 en `main`, y la revisión hecha por una persona distinta del autor | — |
+| BR20 | Seguimiento al día | implementado en `dev-bruno` | 28/11/2026 | este archivo | cada estado lleva fecha |
+| BR21 | Guion de la demostración | bloqueado | 28/11/2026 | espera BR17 y BR18 | — |
+| BR22 | Estructura de la presentación | bloqueado | 28/11/2026 | espera FR24 y AR24 | — |
+| BR23 | Acta de cierre | bloqueado | 28/11/2026 | espera BR21 y BR22 | — |
+| BR24 | Revisión final del repositorio | bloqueado | 28/11/2026 | espera todo lo anterior | — |
 
-## Pull requests hacia `main`
+## Entregas entre integrantes
 
-| Punto de integración | Commits | Estado |
-|---|---|---|
-| Después de B02 | B01, B02 | por abrir |
-| Después de B09 | B03-B09 | B03 listo; B04-B09 bloqueados |
-| Después de B17 | B10-B17 | B10, B11, B15 y B17 listos; B12, B13, B14 y B16 bloqueados |
-| Después de B21 | B18-B21 | B18 y B19 listos |
-| Después de B24 | B22-B24 | pendiente |
+| Fecha | De | Para | Entrega | Commit o evidencia |
+|---|---|---|---|---|
+| 28/11/2026 | Frank | Coordinación | Roles de la Semana 8 (BR01) | `4ad2543` |
+| 28/11/2026 | Frank | Coordinación | Protocolo con niveles 1 a 3 (BR02) | `754ac94` |
+| 28/11/2026 | Anghelo | Coordinación | Páginas Balance, Bandeja y Semáforo (BR04, BR05, BR07) | `5ce5981` |
+| 28/11/2026 | Anghelo | Coordinación | Subida, estado por capa y resumen de KPI en el portal (BR10) | `757a7f2` |
+| 28/11/2026 | Wilson | Coordinación | Seis páginas del tablero, incluida Mercado (BR06) | `41ec2a9` |
+| 28/11/2026 | Wilson | Todo el equipo | Corrida de Gold que libera WR10 | [corrida_gold_2026-11-28.md](../evidencias/corrida_gold_2026-11-28.md) |
+| 28/11/2026 | Coordinación | Wilson | Despliegue de `v_revision_ciega` con `crear_tablas --solo vistas`, cuando BR08 entre a `main` | `sql/athena/vistas/v_revision_ciega.sql` |
+| 28/11/2026 | Coordinación | Wilson | Despliegue de la corrección del 403 del portal (ADR 0032), que libera BR17 | [portal_403_url_de_funcion.md](../evidencias/portal_403_url_de_funcion.md) |
+| 28/11/2026 | Coordinación | Titular | Conexión de Grafana con Athena (clave de `svc-dashboard`), que libera BR18 | `docs/guias/Guia_Equipo_Avisos_y_Grafana.md` |
 
-## Avisos a otros integrantes
+## Avisos
 
-| Para | Tema | Estado |
-|---|---|---|
-| Frank (F06) | Interfaz que espera la página Resumen de `v_kpi_1` a `v_kpi_5`: componentes sumables (ver encabezado de `sql/athena/tablero/resumen.sql`) | entregada en F06 (`sql/athena/vistas/`, comprobada por `tests/test_vistas_sql.py`) |
-| Anghelo (A10) | Columnas esperadas de `calidad_silver`: `tabla`, `dimension`, `valor`, `meta`, `cumple`, `fecha_control` | por enviar |
-| Wilson (W09) | Confirmar `dim_tiempo.anio/mes`, `dim_producto.producto` y `dim_unidad.rol` en el DDL de Gold | por enviar |
-| Wilson o Anghelo | Agregar `portal/config.js` a `.gitignore` (lo genera `deploy.sh`) | por enviar |
-| Anghelo | `tests/test_linea_base.py` falla en Windows: lee sin `encoding="utf-8"` (pasa con `PYTHONUTF8=1`) | por enviar |
-
-## Decisiones propias
-
-- Refresco del tablero cada 5 min, no cada minuto (costo de Athena; README de `dashboards/grafana/`).
-- Protocolo ciego: 5 alertas con doble revisión por semana; niveles de evidencia 1 a 3 de la
-  Tabla 4.8f; «sustracción confirmada» exige el nivel 3 (campo) y conformidad de la gerencia.
-- Responsables de cada KPI en la página Resumen, tomados de la Tabla 4.10: gerencia (KPI 1 y 2), administración (KPI 3), operaciones (KPI 4) y control interno (KPI 5).
+- **Credenciales de AWS:** el 28/11/2026 los perfiles locales `bordonez` y `default` tenían el token
+  vencido y no existe el perfil `costagas`; por eso ninguna consulta de BR03, BR09, BR13 ni BR14 se
+  corrió en Athena. Una clave de acceso compartida en una conversación se rota antes de volver a usarla.
+- **`resumen.sql` cambió en BR03:** la medición del 28/11 en Athena corresponde a la versión anterior;
+  la nueva se mide de nuevo antes de marcar B03 en `PLAN.md`.
 
 ## Registro de cambios
 
@@ -89,3 +90,6 @@ commit de `dev-bruno`; «integrado» exige que el PR esté fusionado en `main`. 
 | 26/11/2026 | `2715086` | B17 · plantilla del semáforo y sus pruebas |
 | 26/11/2026 | `efb4614` | B18 · `docs/coordinacion/puntos_de_control.md` |
 | 26/11/2026 | `25a697b` | B19 · actas y cronograma del cierre |
+| 26/11/2026 | `21e5f61` | Seguimiento de los commits de Coordinación |
+| 28/11/2026 | sin commit | Auditoría de BR01-BR24 (`auditoria_commits_bruno_2026-11-28.md`) |
+| 28/11/2026 | sin commit | BR03, BR08, BR09, BR11, BR13, BR14, BR16 y BR20 implementados en `dev-bruno` |
