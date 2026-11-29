@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-11-28
 - **Pide:** Wilson Mirano Ríos (Ingeniería de datos)
-- **Por qué existe esta hoja:** son cinco cosas que **solo puede hacer el titular**, y cada una
+- **Por qué existe esta hoja:** son **seis** cosas que **solo puede hacer el titular**, y cada una
   tiene a alguien distinto esperando. Ninguna cuesta dinero.
 
 ## 1. Aplicar la política de gobierno corregida
@@ -76,6 +76,40 @@ verde sin desplegar nada, que es lo correcto, pero W23 no se puede cerrar.
 Fila abierta desde la revisión de seguridad del 25/11. Cada integrante activa el suyo desde
 *IAM → su usuario → Security credentials*; el de root solo lo puede hacer el titular.
 
+## 6. Preguntar a la empresa por las ventas a nivel de planta (2022 y 2023)
+
+**Esta es la unica de la hoja que no depende de AWS, y la que mas pesa en el informe: sin ella
+dos de los cinco indicadores se declaran no publicables.**
+
+El KPI 1 (diferencia no explicada de planta) y el KPI 2 (su valor en soles) necesitan compras y
+ventas **del mismo mes y del mismo universo**. Medido el 29/11/2026 en Athena
+([kpi1_cobertura_compras_ventas.md](../evidencias/kpi1_cobertura_compras_ventas.md)):
+
+| Tabla Silver | Anios con filas |
+|---|---|
+| `compras_glp` | 2020, **2022**, **2023** |
+| `ventas_detalle` | 2020, 2021 |
+
+**Solo 2020 tiene los dos lados**, y ahi las compras son 4x las ventas en GLP-E y **35x** en
+GLP-G, porque `ventas_detalle` sale de las hojas de la flota y no de la salida total de planta.
+
+**Lo que hay que pedir, en estos terminos:** las ventas o despachos **totales de planta** de
+2022 y 2023, en kg y por mes, separadas de las ventas de flota. Si la empresa solo lleva la
+venta por unidad, conviene saberlo: entonces la respuesta es que el balance de planta no se
+puede cerrar con esta entrega, y eso se escribe como resultado.
+
+**Antes de molestar a la empresa, dos cosas que ya sabemos y conviene no volver a preguntar:**
+
+- En la entrega hay **reportes mensuales de 2019 sin encabezado** que hoy no se leen
+  (`contracts/README.md`, fila `ventas_detalle`). Se podrian incorporar declarandolos por
+  posicion, como ya se hizo con `GASTOS FLOTA`, `CO01` y `PRIMAX`. **Pero son de 2019 y las
+  compras empiezan en 2020**, asi que no cierran este hueco: no es ahi donde esta la respuesta.
+- `produccion_diaria` solo trae **31 dias de octubre de 2018**, asi que tampoco hay cierre
+  fisico de inventario para sustituir el cruce ([produccion_diaria_en_la_entrega.md](../evidencias/produccion_diaria_en_la_entrega.md)).
+
+**Quien espera:** el informe. Mientras no haya respuesta, el tablero muestra las dos tarjetas en
+«sin dato» con el motivo escrito, que es lo correcto pero deja dos de cinco indicadores vacios.
+
 ## Resumen
 
 | # | Qué | Cuesta | Quién espera |
@@ -85,7 +119,9 @@ Fila abierta desde la revisión de seguridad del 25/11. Cada integrante activa e
 | 3 | Escenario B en `sim/_spec/` | US$ 0.00 | la validación del detector |
 | 4 | Secretos y environment del CD | US$ 0.00 | W23, el despliegue sin máquina de nadie |
 | 5 | MFA | US$ 0.00 | la revisión de seguridad |
+| 6 | ventas de planta 2022-2023 | US$ 0.00 | los KPI 1 y 2 del informe |
 
-El gasto medido del proyecto va en **US$ 0.304** de US$ 1
-(`docs/evidencias/costos.md`, todavía en la rama `dev-frank`, sin mergear). Ninguna de estas
-cinco cosas lo mueve.
+El gasto medido del proyecto va en **US$ 0.604** de US$ 1 al 29/11/2026
+(`docs/evidencias/costos.md`, más la corrida de `operacion` en
+[gold_operacion_corrida.md](../evidencias/gold_operacion_corrida.md)). Ninguna de estas
+**seis** cosas lo mueve.
