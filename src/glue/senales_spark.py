@@ -606,7 +606,8 @@ def cruce_s12(tesoreria, compras):
         llave_factura(F.col("proveedor"), partes.getItem(0), partes.getItem(1)).alias("_llave_t"),
         F.col("kg").cast("double").alias("kg_tesoreria"),
         F.col("fecha_pago").cast("date").alias("fecha_pago"),
-        F.col("fecha_vence").cast("date").alias("fecha_vence"))
+        F.col("fecha_vence").cast("date").alias("fecha_vence"),
+        (F.col("fecha") if "fecha" in tesoreria.columns else F.lit(None)).cast("date").alias("_fecha_t"))
     lg = compras.select(F.col("factura_id").alias("_llave_l"), "unidad_id", "codigo_scop",
                         F.col("fecha").alias("_fecha_l"), F.col("kg").cast("double").alias("kg_logistica"))
     j = lg.join(t, lg["_llave_l"] == t["_llave_t"], "full_outer")
@@ -615,12 +616,16 @@ def cruce_s12(tesoreria, compras):
              .when(F.col("kg_logistica").isNull() | F.col("kg_tesoreria").isNull(), "kg_desconocido")
              .when(F.abs(F.col("kg_logistica") - F.col("kg_tesoreria")) > F.lit(config.TOL_KG_S12), "kg_distinto")
              .otherwise("coincide"))
-    fecha = F.coalesce(F.col("_fecha_l"), F.col("fecha_pago"), F.col("fecha_vence"))
+    # Fecha de la factura: la de logística; si no hay, la de emisión en tesorería; si tampoco,
+    # la de pago o vencimiento. 350 de las 1 150 filas de tesorería no tienen pago ni
+    # vencimiento (s12_ventana_modelo_factura.md) y sin su fecha de emisión quedaban fuera
+    # de la ventana S12.
+    fecha = F.coalesce(F.col("_fecha_l"), F.col("_fecha_t"), F.col("fecha_pago"), F.col("fecha_vence"))
     return (j.withColumn("factura_id", F.coalesce(F.col("_llave_l"), F.col("_llave_t")))
             .withColumn("clase_s12", clase)
             .withColumn("fecha", fecha)
             .withColumn("anio", F.year(fecha)).withColumn("mes", F.month(fecha))
-            .drop("_llave_l", "_llave_t", "_fecha_l"))
+            .drop("_llave_l", "_llave_t", "_fecha_l", "_fecha_t"))
 
 
 def s12(tesoreria, compras, aplicar_ventana: bool = True):
