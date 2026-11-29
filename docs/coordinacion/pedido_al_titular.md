@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-11-28
 - **Pide:** Wilson Mirano Ríos (Ingeniería de datos)
-- **Por qué existe esta hoja:** son cuatro cosas que **solo puede hacer el titular**, y cada una
+- **Por qué existe esta hoja:** son cinco cosas que **solo puede hacer el titular**, y cada una
   tiene a alguien distinto esperando. Ninguna cuesta dinero.
 
 ## 1. Aplicar la política de gobierno corregida
@@ -31,7 +31,9 @@ archivo y un hash, no datos de personas, pero la decisión es suya.
 Pasos 2 a 4 de [la guía del equipo](../guias/Guia_Equipo_Avisos_y_Grafana.md): crear la cuenta
 gratuita, crear la clave de acceso de `svc-dashboard` y configurar el origen de datos de Athena.
 
-**Qué desbloquea:** los cuatro tableros ya están escritos y versionados en `dashboards/grafana/`.
+**Qué desbloquea:** las **seis páginas** del tablero (Tabla 4.11 del informe v18) ya están
+escritas y versionadas en `dashboards/grafana/`, y sus seis consultas corrieron y se midieron en
+Athena ([consultas_tablero_medidas.md](../evidencias/consultas_tablero_medidas.md)).
 Sin la cuenta no hay dónde importarlos. Ingeniería de datos no puede hacerlo: su usuario no tiene
 permiso ni para leer `svc-dashboard` en IAM.
 
@@ -48,7 +50,28 @@ El prefijo `s3://costagas-trujillo-lake-upao-g4-2026/sim/_spec/` existe y está 
 **Lo sube el titular, nunca quien valida.** Ese es el punto del escenario sellado: si quien mide
 conoce el escenario, la medición no vale.
 
-## 4. MFA de root y de los cuatro usuarios
+## 4. Secretos y aprobación del despliegue continuo (W23)
+
+El flujo [`.github/workflows/cd.yml`](../../.github/workflows/cd.yml) ya está escrito: entra por
+OIDC sin claves guardadas, crea un change set, lo muestra y **espera una aprobación** antes de
+ejecutarlo, actualizar el código de las doce funciones y publicar el portal. Hoy se detiene antes
+de pedir credenciales porque le faltan cuatro cosas, todas en la configuración del repositorio:
+
+| Dónde | Nombre | Valor |
+|---|---|---|
+| Secret | `AWS_ROL_DESPLIEGUE` | el ARN que el stack expone como `RolDespliegueGithub` |
+| Secret | `COSTAGAS_CORREO1` | el mismo correo que ya es `Correo1` en el stack |
+| Variable | `PROYECTO_SUFIJO` | `upao-g4-2026` |
+| Environment | `produccion` | creado, con el titular como *required reviewer* |
+
+El rol ya está en la plantilla (`RolDespliegueGithub`): su confianza solo acepta este repositorio
+en la rama `main`, así que no hay clave de acceso que guardar ni que rotar.
+
+**Qué desbloquea:** que un merge a `main` despliegue solo, con una aprobación de por medio, en vez
+de que alguien corra `deploy.sh` desde su máquina. Mientras no estén, el check de `cd` sale en
+verde sin desplegar nada, que es lo correcto, pero W23 no se puede cerrar.
+
+## 5. MFA de root y de los cuatro usuarios
 
 Fila abierta desde la revisión de seguridad del 25/11. Cada integrante activa el suyo desde
 *IAM → su usuario → Security credentials*; el de root solo lo puede hacer el titular.
@@ -60,8 +83,9 @@ Fila abierta desde la revisión de seguridad del 25/11. Cada integrante activa e
 | 1 | Aplicar `costagas-gobierno.json` | US$ 0.00 | Calidad, el tablero y el plan de pruebas |
 | 2 | Grafana Cloud y clave de `svc-dashboard` | US$ 0.00 (plan Free) | el tablero completo |
 | 3 | Escenario B en `sim/_spec/` | US$ 0.00 | la validación del detector |
-| 4 | MFA | US$ 0.00 | la revisión de seguridad |
+| 4 | Secretos y environment del CD | US$ 0.00 | W23, el despliegue sin máquina de nadie |
+| 5 | MFA | US$ 0.00 | la revisión de seguridad |
 
 El gasto medido del proyecto va en **US$ 0.304** de US$ 1
 (`docs/evidencias/costos.md`, todavía en la rama `dev-frank`, sin mergear). Ninguna de estas
-cuatro cosas lo mueve.
+cinco cosas lo mueve.
