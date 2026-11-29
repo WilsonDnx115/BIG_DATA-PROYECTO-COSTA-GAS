@@ -454,7 +454,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 - [x] **W06** · fact_balance_planta, el balance de planta que alimenta los KPI 1 y 2
 - [ ] **W07**
 - [x] **W08** · las seis dimensiones del modelo estrella, con dim_senal desde la Tabla 4.9
-- [ ] **W09** · DDL de Gold en Iceberg — **13 de las 15 tablas**; las nueve vistas estan desplegadas
+- [x] **W09** · DDL de Gold en Iceberg — **las 15 tablas y las nueve vistas estan en el catalogo**, comprobado el 29/11/2026 con `aws glue get-tables --database-name costagas_gold` contra los 15 archivos de `sql/athena/ddl/gold_*.sql`. La nota de «13 de 15» era anterior al despliegue
 - [ ] **W10**
 - [ ] **W11**
 
