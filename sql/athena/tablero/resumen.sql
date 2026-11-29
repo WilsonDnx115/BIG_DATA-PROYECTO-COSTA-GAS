@@ -23,12 +23,12 @@
 -- Meses sin cobertura: la ventana sale de dim_tiempo y los KPI se unen con LEFT JOIN, así que un
 -- mes sin datos queda en NULL (el tablero muestra «sin dato»), nunca en cero.
 --
--- INTERFAZ QUE ESTA CONSULTA ESPERA DE F06 (vistas v_kpi_1 a v_kpi_5) y de A10 (calidad_silver).
--- Pendiente de confirmar: esas vistas aún no están en el repositorio. Las vistas exponen
--- componentes sumables y el cociente se calcula aquí, para que el filtro de producto o de rol
--- dé el KPI correcto y no un promedio de porcentajes.
+-- INTERFAZ QUE LEE DE F06 (sql/athena/vistas/v_kpi_1.sql a v_kpi_5.sql) y de A10 (calidad_silver).
+-- La amarra tests/test_vistas_sql.py. Las vistas exponen componentes sumables y el cociente se
+-- calcula aquí, para que el filtro de producto o de rol dé el KPI correcto y no un promedio de
+-- porcentajes.
 --   v_kpi_1  anio, mes, producto, kg_comprados, kg_vendidos, merma_tecnica_pct (0.5 %, referencia
---            de mercado adoptada por el equipo; fact_balance_planta)
+--            de mercado, ADR 0027; fact_balance_planta), merma_es_supuesto y stock_es_supuesto
 --   v_kpi_2  anio, mes, producto, valor_diferencia_soles (fact_balance_planta)
 --   v_kpi_3  anio, mes, n_compras, n_con_segundo_registro (modelo_factura)
 --   v_kpi_4  anio, mes, rol, combustible_soles, kg (kg vendidos en reparto, transportados en
@@ -44,6 +44,15 @@
 --   KPI 4 = combustible_soles / (kg / 1000)                                 (S/ por t)
 --   KPI 5 = n_confirmadas / n_revisadas                                     (%)
 -- Un divisor en cero o nulo da NULL, nunca infinito ni cero.
+--
+-- Etiquetas de referencia del KPI 1 (B03 v2), por mes:
+--   etiqueta_merma  «referencia de mercado: 0.5 % (ADR 0027)» cuando merma_es_supuesto es verdadero
+--                   en algún producto del mes. El porcentaje sale de merma_tecnica_pct, no se
+--                   escribe fijo aquí: si config.py cambia la merma, la etiqueta cambia con ella.
+--   etiqueta_stock  «stock sin medición física» cuando stock_es_supuesto es verdadero: la planta no
+--                   mide su stock (ADR 0027, cierres_medidos_fisicamente: 0) y v_kpi_1 toma la
+--                   variación de stock como 0.
+--   Sin datos del mes, las dos quedan en NULL: no se etiqueta un mes que no se midió.
 
 WITH ventana AS (
     SELECT anio, mes
@@ -55,7 +64,9 @@ k1 AS (
     SELECT anio, mes,
            SUM(kg_comprados)      AS kg_comprados,
            SUM(kg_vendidos)       AS kg_vendidos,
-           MAX(merma_tecnica_pct) AS merma_tecnica_pct
+           MAX(merma_tecnica_pct) AS merma_tecnica_pct,
+           bool_or(merma_es_supuesto) AS merma_es_supuesto,
+           bool_or(stock_es_supuesto) AS stock_es_supuesto
       FROM costagas_gold.v_kpi_1
      WHERE anio BETWEEN ${anio} - 1 AND ${anio}
        AND anio * 12 + mes BETWEEN ${anio} * 12 + ${mes} - 11 AND ${anio} * 12 + ${mes}
@@ -107,6 +118,11 @@ kpi AS (
            CAST(k1.kg_comprados - k1.kg_vendidos AS double)
                / NULLIF(k1.kg_comprados, 0) - k1.merma_tecnica_pct          AS kpi1_con_merma,
            CAST(k1.merma_tecnica_pct AS double)                             AS merma_tecnica_pct,
+           CASE WHEN k1.merma_es_supuesto
+                THEN 'referencia de mercado: '
+                     || format('%.1f', k1.merma_tecnica_pct * 100) || ' % (ADR 0027)'
+           END                                                              AS etiqueta_merma,
+           CASE WHEN k1.stock_es_supuesto THEN 'stock sin medición física' END AS etiqueta_stock,
            CAST(${umbral_kpi1} AS double)                                   AS umbral_kpi1,
            CAST(k2.valor_diferencia_soles AS double)                        AS kpi2_soles,
            CAST(k3.n_con_segundo_registro AS double) / NULLIF(k3.n_compras, 0) AS kpi3_pct,
@@ -173,6 +189,8 @@ calidad AS (
            CAST(NULL AS double)  AS kpi1_sin_merma,
            CAST(NULL AS double)  AS kpi1_con_merma,
            CAST(NULL AS double)  AS merma_tecnica_pct,
+           CAST(NULL AS varchar) AS etiqueta_merma,
+           CAST(NULL AS varchar) AS etiqueta_stock,
            CAST(NULL AS double)  AS umbral_kpi1,
            CAST(NULL AS double)  AS kpi2_soles,
            CAST(NULL AS double)  AS kpi3_pct,

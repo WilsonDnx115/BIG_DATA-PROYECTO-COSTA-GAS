@@ -442,8 +442,8 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B01**
-- [ ] **B02**
+- [x] **B01** · chore(equipo): CODEOWNERS por area, plantilla de PR y flujo de Git — [`ace192a`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/ace192a)
+- [x] **B02** · feat(tablero): base del tablero en Grafana con variables comunes — [`74aa582`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/74aa582) y [`1edbe88`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/1edbe88); las variables las comprueba `tests/test_tablero_paginas.py`
 
 ### 6.2 · Gold y demostración
 
@@ -473,13 +473,13 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B03**
-- [ ] **B04**
-- [ ] **B05**
-- [ ] **B06**
-- [ ] **B07**
-- [ ] **B08**
-- [ ] **B09**
+- [ ] **B03** · feat(tablero): pagina Resumen con 5 KPI, semaforo y calidad — [`8190855`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/8190855); sin `[x]`: `resumen.sql` falló en Athena el 28/11 ([consultas_tablero_medidas.md](docs/evidencias/consultas_tablero_medidas.md)) y la versión corregida no tiene medición registrada
+- [x] **B04** · feat(tablero): pagina Balance y unidades — hecha por Anghelo en [`5ce5981`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/5ce5981); `balance_unidades.sql` SUCCEEDED en Athena el 28/11 ([consultas_tablero_medidas.md](docs/evidencias/consultas_tablero_medidas.md))
+- [x] **B05** · feat(tablero): pagina Bandeja de alertas — hecha por Anghelo en [`5ce5981`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/5ce5981); `bandeja.sql` SUCCEEDED en Athena el 28/11
+- [ ] **B06** · feat(tablero): pagina Mercado — hecha por Wilson en [`41ec2a9`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/41ec2a9); sin `[x]`: `mercado.sql` no figura entre las consultas medidas
+- [x] **B07** · feat(tablero): pagina Semaforo de unidades — hecha por Anghelo en [`5ce5981`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/5ce5981); `semaforo.sql` SUCCEEDED en Athena el 28/11
+- [ ] **B08** · feat(athena): vista de revision ciega sin puntaje ni probabilidad — en `dev-bruno`, sin fusionar
+- [ ] **B09** · feat(tablero): pagina Revision ciega — creada por Wilson en [`41ec2a9`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/41ec2a9) sobre `v_alerta`; su corrección hacia `v_revision_ciega` está en `dev-bruno`, sin fusionar
 
 ### 6.3 · Aprendizaje automático
 
@@ -527,14 +527,14 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B10**
-- [ ] **B11**
-- [ ] **B12**
-- [ ] **B13**
-- [ ] **B14**
-- [ ] **B15**
-- [ ] **B16**
-- [ ] **B17**
+- [x] **B10** · feat(portal): estructura y estilos de la pagina del portal — [`6822599`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/6822599); la página publicada en CloudFront sirve sus archivos con 200 ([portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md))
+- [x] **B11** · feat(portal): inicio de sesion SRP con Cognito — [`e7a8a52`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/e7a8a52); inicio de sesión y cambio de contraseña obligatorio comprobados en el portal publicado el 28/11 ([portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md))
+- [ ] **B12** · feat(portal): subida con URL prefirmada y estado por capa — hecha por Anghelo en [`757a7f2`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/757a7f2); sin `[x]`: las funciones del portal publicado responden 403 y la corrección (ADR 0032) no está desplegada
+- [ ] **B13** · feat(portal): resumen de KPI y formulario de revision — los KPI los hizo Anghelo en [`757a7f2`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/757a7f2); el formulario está en `dev-bruno`, sin fusionar
+- [ ] **B14** · docs(guias): guia de uso del portal y del tablero — espera B08, B09 y B13
+- [x] **B15** · docs(validacion): protocolo de la validacion documental ciega — [`9e7982f`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/9e7982f); niveles 1 a 3 alineados con `revision.py` por Frank en [`754ac94`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/754ac94)
+- [ ] **B16** · feat(reportes): seguimiento semanal del KPI 5 — `src/reportes/kpi5.py` en `dev-bruno`, sin fusionar ni corrido en Athena
+- [x] **B17** · feat(controles): plantilla del correo del semaforo diario — [`2715086`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/2715086); `tests/test_plantilla_semaforo.py` pasa
 
 ### 6.5 · Externos, portal y CD
 
@@ -553,10 +553,10 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B18**
-- [ ] **B19**
-- [ ] **B20**
-- [ ] **B21**
+- [x] **B18** · docs(coordinacion): acuerdo de los tres puntos de control con gerencia — [`efb4614`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/efb4614); la conformidad de la gerencia no está registrada en el documento
+- [x] **B19** · docs(coordinacion): actas y cronograma del cierre — [`25a697b`](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/commit/25a697b)
+- [ ] **B20** · test(portal): pruebas del portal publicado — espera el despliegue de la corrección del 403 (W22) y B13
+- [ ] **B21** · docs(evidencias): capturas del tablero — espera B08 y B09 y la conexión de Grafana con Athena
 
 ### 6.6 · Resultados y cierre
 
@@ -580,9 +580,9 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Bruno · coordinación*
 
-- [ ] **B22**
-- [ ] **B23**
-- [ ] **B24**
+- [ ] **B22** · docs(sustentacion): guion de la demostracion — espera B20 y B21
+- [ ] **B23** · docs(sustentacion): estructura de la presentacion — espera F24 y A24
+- [ ] **B24** · chore(entrega): revision final del repositorio — espera todo lo anterior
 
 ---
 

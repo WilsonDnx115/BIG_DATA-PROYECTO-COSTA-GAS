@@ -1,7 +1,7 @@
 {
   "title": "Costa Gas · Revision ciega",
   "uid": "costagas-revision-ciega",
-  "description": "Alertas del mes en orden aleatorio, sin probabilidad, puntaje ni grado de evidencia (informe v18, Tabla 4.11). El orden y las ausencias son el metodo.",
+  "description": "Alertas pendientes en orden aleatorio por semana, sin probabilidad, puntaje, grado de evidencia ni revisiones anteriores (Tabla 4.11; vista v_revision_ciega). El orden y las ausencias son el metodo.",
   "tags": [
     "costagas",
     "revision",
@@ -170,6 +170,19 @@
         "current": {},
         "options": [],
         "regex": ""
+      },
+      {
+        "name": "portal_url",
+        "label": "Portal",
+        "description": "Direccion del portal: la salida PortalUrl del stack costagas-trujillo (infra/scripts/deploy.sh). Se escribe una vez y se guarda con la pagina en Grafana; no se versiona.",
+        "type": "textbox",
+        "query": "",
+        "hide": 0,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
       }
     ]
   },
@@ -190,8 +203,8 @@
     {
       "type": "stat",
       "id": 2,
-      "title": "Alertas del mes",
-      "description": "Alertas del mes elegido que entran a la revision.",
+      "title": "Alertas por revisar",
+      "description": "Alertas pendientes del mes elegido en v_revision_ciega (sin S8, que es no resoluble).",
       "datasource": {
         "type": "datasource",
         "uid": "-- Dashboard --"
@@ -246,8 +259,8 @@
     {
       "type": "stat",
       "id": 3,
-      "title": "Ya revisadas",
-      "description": "Alertas con al menos una revision registrada en revision_alerta.",
+      "title": "Semana de la semilla",
+      "description": "Semana ISO (anio-semana) que fija el orden aleatorio. El orden cambia el lunes siguiente, no en cada refresco.",
       "datasource": {
         "type": "datasource",
         "uid": "-- Dashboard --"
@@ -271,19 +284,18 @@
       "options": {
         "reduceOptions": {
           "calcs": [
-            "count"
+            "lastNotNull"
           ],
-          "fields": "/^revisado_en$/",
+          "fields": "/^semana_revision$/",
           "values": false
         },
-        "textMode": "auto",
+        "textMode": "value",
         "colorMode": "value",
-        "graphMode": "area"
+        "graphMode": "none"
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": 0,
+          "unit": "string",
           "noValue": "sin dato",
           "mappings": [],
           "thresholds": {
@@ -311,7 +323,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**No hay puntaje, ni probabilidad, ni grado de evidencia en esta pagina.** No es un olvido: si quien revisa ve lo que el modelo opina, su revision deja de ser independiente y la precision documental que salga de ahi no mide nada.\n\nEl orden es aleatorio, con una semilla fijada por el mes elegido, para que la lista no se reordene mientras alguien la esta revisando.\n\nQuien revisa **no puede ser quien escribio la alerta**. El veredicto se registra en el formulario del portal, que lo escribe en `revision_alerta` con el usuario de la sesion: el revisor no se teclea, se toma del token.\n\nUna alerta **no es un robo confirmado**. Lo que se responde es si hay un segundo registro que la respalde."
+        "content": "**No hay puntaje, ni probabilidad, ni grado de evidencia en esta pagina.** No es un olvido: si quien revisa ve lo que el modelo opina, su revision deja de ser independiente y la precision documental que salga de ahi no mide nada.\n\n**Tampoco hay revisiones anteriores.** La lista solo trae alertas pendientes y no muestra la decision, la causa ni el nivel de otro revisor: la doble revision exige que el segundo no vea al primero (protocolo, seccion 8).\n\nEl orden es aleatorio, con una semilla fijada por la semana ISO, para que la lista no se reordene mientras alguien la esta revisando.\n\nQuien revisa **no puede ser quien escribio la alerta**. El veredicto se registra en el formulario del portal (clic en el id_alerta), que lo escribe en `revision_alerta` con el usuario de la sesion: el revisor no se teclea, se toma del token.\n\nUna alerta **no es un robo confirmado**. Lo que se responde es si hay un segundo registro que la respalde."
       }
     },
     {
@@ -330,8 +342,8 @@
     {
       "type": "table",
       "id": 10,
-      "title": "Alertas en orden aleatorio",
-      "description": "Una fila por alerta. Sin columnas de persona: unidad_id es la placa normalizada.",
+      "title": "Alertas pendientes en orden aleatorio",
+      "description": "Una fila por alerta pendiente de la vista v_revision_ciega. Sin columnas de persona: unidad_id es la placa normalizada. El id_alerta abre el formulario de revision del portal.",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${ds_athena}"
@@ -344,7 +356,7 @@
             "uid": "${ds_athena}"
           },
           "format": 1,
-          "rawSQL": "-- B09 · Pagina Revision ciega (dashboards/grafana/06_revision_ciega.json).\n-- Informe v18, Tabla 4.11: alertas en orden aleatorio, SIN probabilidad, puntaje ni grado de\n-- evidencia, con enlace al formulario de revision del portal. Usuario: control interno.\n--\n-- El orden aleatorio y la ausencia de puntaje son el metodo, no un adorno: si quien revisa ve\n-- lo que el modelo opina, su revision deja de ser independiente y la precision documental que\n-- salga de ahi no mide nada (docs/validacion/protocolo_ciego.md).\n--\n-- UNA sola consulta por refresco (ADR 0016). La semilla del orden es el mes elegido, para que\n-- la lista no se reordene en cada refresco mientras alguien la esta revisando.\nSELECT id_alerta,\n       senal,\n       tipo,\n       resolucion,\n       fecha,\n       unidad_id,\n       rol,\n       factura_id,\n       codigo_scop,\n       kg,\n       estado_revision,\n       nivel_evidencia,\n       revisado_en,\n       motivo,\n       fuentes,\n       anio,\n       mes\n  FROM costagas_gold.v_alerta\n WHERE anio = ${anio}\n   AND mes = ${mes}\n   AND ('__all' IN (${rol:sqlstring}) OR rol IN (${rol:sqlstring}))\n ORDER BY from_big_endian_64(xxhash64(to_utf8(id_alerta || CAST(${anio} * 100 + ${mes} AS varchar))))\n",
+          "rawSQL": "-- B09 · Pagina Revision ciega (dashboards/grafana/06_revision_ciega.json).\n-- Informe, Tabla 4.11: alertas en orden aleatorio, SIN probabilidad, puntaje ni grado de\n-- evidencia, con enlace al formulario de revision del portal. Usuario: control interno.\n--\n-- Lee la vista ciega `v_revision_ciega` (B08), no `v_alerta`: la vista ya quita lo que opina el\n-- modelo y lo que decidio un revisor anterior, y deja solo las alertas pendientes sin S8\n-- (docs/validacion/protocolo_ciego.md, secciones 4, 5 y 8). Si quien revisa ve el puntaje o la\n-- decision previa, su revision deja de ser independiente y la precision documental no mide nada.\n--\n-- UNA sola consulta por refresco (ADR 0016). El orden es el de la vista: aleatorio y estable\n-- durante la semana ISO, para que la lista no se reordene mientras alguien revisa.\nSELECT id_alerta,\n       senal,\n       tipo,\n       resolucion,\n       fecha,\n       unidad_id,\n       rol,\n       factura_id,\n       codigo_scop,\n       kg,\n       motivo,\n       fuentes,\n       semana_revision,\n       anio,\n       mes\n  FROM costagas_gold.v_revision_ciega\n WHERE anio = ${anio}\n   AND mes = ${mes}\n   AND ('__all' IN (${rol:sqlstring}) OR rol IN (${rol:sqlstring}))\n ORDER BY orden_aleatorio\n",
           "connectionArgs": {
             "region": "__default",
             "catalog": "__default",
@@ -387,7 +399,26 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "id_alerta"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Revisar en el portal",
+                    "url": "${portal_url}/#revision/${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     }
   ]
