@@ -248,3 +248,26 @@ def test_la_rejilla_por_defecto_es_la_de_la_tabla_4_6b():
     from src.common import config
 
     assert config.REGRESION_REGPARAM == (0.0, 0.1, 0.3)
+
+
+def test_grilla_rf_tiene_seis_combinaciones_y_elige_con_recall_minimo(monkeypatch):
+    from src.common import config
+
+    monkeypatch.setattr(config, "RF_GRILLA_ARBOLES", (50, 100))
+    monkeypatch.setattr(config, "RF_GRILLA_PROFUNDIDAD", (4, 6, 8))
+
+    class DatosFalsos:
+        def withColumn(self, *_args):
+            return self
+
+    monkeypatch.setattr(mllib, "entrenar_clasificador_s12", lambda _d, arboles, depth:
+                        (arboles, depth))
+    monkeypatch.setattr(mllib, "_probabilidades", lambda _m, _d:
+                        [(0.95, 1.0), (0.8, 0.0), (0.65, 1.0), (0.2, 0.0)])
+
+    resultado = mllib.elegir_hiperparametros(DatosFalsos(), object())
+
+    assert len(resultado["tabla"]) == 6
+    assert resultado["elegida"]["recall"] >= config.RECALL_MIN_RETADOR
+    assert resultado["elegida"]["numTrees"] in (50, 100)
+    assert resultado["elegida"]["maxDepth"] in (4, 6, 8)

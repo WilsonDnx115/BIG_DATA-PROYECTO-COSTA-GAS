@@ -167,6 +167,9 @@ def es_asiento_ajuste(produccion: float | None, saldo_anterior: float | None) ->
 _SUFIJOS_UNIDAD = re.compile(r"(CAMION|CISTERNA|TRACTO|GRANELERO|LABO|PICK ?UP|CAMIONETA)$")
 _RE_FECHA_SUELTA = re.compile(r"\d{1,2}/\d{1,2}/\d{2,4}")
 _RE_PLACA_V6 = re.compile(r"([A-Z0-9]{3})-?(\d{3})")
+# Patentes antiguas confirmadas contra el maestro de unidades: una letra y cinco
+# dígitos, o cinco dígitos y una letra. No se generaliza a cualquier cadena de seis.
+_RE_PLACA_ANTIGUA = re.compile(r"(?:[A-Z]\d{5}|\d{5}[A-Z])")
 MESES = {"ENERO": 1, "FEBRERO": 2, "MARZO": 3, "ABRIL": 4, "MAYO": 5, "JUNIO": 6, "JULIO": 7, "AGOSTO": 8,
          "SETIEMBRE": 9, "SEPTIEMBRE": 9, "OCTUBRE": 10, "NOVIEMBRE": 11, "DICIEMBRE": 12}
 
@@ -201,7 +204,31 @@ def parsear_placa(valor) -> tuple[str | None, str | None, str | None]:
     m = _RE_PLACA_V6.fullmatch(compacto)
     if m:
         return m.group(1) + m.group(2), fecha.group(0) if fecha else None, None
+    antigua = re.sub(r"[^A-Z0-9]", "", compacto)
+    if _RE_PLACA_ANTIGUA.fullmatch(antigua):
+        # Conserva el identificador histórico solo tras ajustarse a uno de los
+        # dos formatos medidos en el maestro; se eliminan separadores arriba.
+        return antigua, fecha.group(0) if fecha else None, None
     return None, None, re.sub(r"\s+", " ", limpio).strip() or None
+
+
+def es_placa_formato_antiguo(valor) -> bool:
+    """Indica si el valor tiene una de las dos formas históricas verificadas."""
+    placa, _, _ = parsear_placa(valor)
+    return placa is not None and bool(_RE_PLACA_ANTIGUA.fullmatch(placa))
+
+
+def es_placa_recuperada_formato_antiguo(valor) -> bool:
+    """True solo si V6 no reconoce el valor y la regla antigua sí lo normaliza."""
+    if _vacio(valor):
+        return False
+    s = str(valor).upper().strip()
+    limpio = _RE_FECHA_SUELTA.sub("", re.sub(r"\(.*?\)", "", s))
+    compacto = _SUFIJOS_UNIDAD.sub("", re.sub(r"\s+", "", limpio))
+    if _RE_PLACA_V6.fullmatch(compacto):
+        return False
+    antigua = re.sub(r"[^A-Z0-9]", "", compacto)
+    return bool(_RE_PLACA_ANTIGUA.fullmatch(antigua) and parsear_placa(valor)[0])
 
 
 def mes_a_numero(valor) -> int | None:

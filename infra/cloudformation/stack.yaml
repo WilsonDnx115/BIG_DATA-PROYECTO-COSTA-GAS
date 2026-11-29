@@ -332,6 +332,9 @@ Resources:
               - Effect: Allow                      # aviso al negocio (Tabla 2.11)
                 Action: sns:Publish
                 Resource: !Ref TemaNegocio
+              - Effect: Allow                      # sal para seudonimizar clientes al calcular S5
+                Action: ssm:GetParameter
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/costagas/seudonimo/sal
 
   # Job Glue Spark (informe v15, Tabla 2.7c): 2 trabajadores G.1X fijos, clase estandar para las corridas por
   # evento (las de prueba se lanzan en FLEX con start-job-run --execution-class FLEX), 15 min, una corrida a la

@@ -190,6 +190,31 @@ def test_ventas_sin_nombres_de_persona(lago, tmp_path):
     assert df["vendedor_hash"].nunique() == 1 and df["vendedor_hash"].str.len().eq(16).all()
 
 
+def test_ventas_recupera_placas_antiguas_y_cuenta_proyectos_sin_digitos(lago, tmp_path):
+    enc = ["MES", "Proyecto", "Descripcion", "TIPO", "Unidad de negocio", "Unidad", "Cantidad", "Promedio",
+           "Vendedor", "Cant Klg", "Cant balones/galones"]
+    ruta = _libro(tmp_path / "VENTAS FLOTA 2020.xlsx", {"VENTAS": [
+        enc,
+        ["ENERO", "T-12345 CAMION", "GLP ENVASADO", "ENVASADO", "INDIRECTA", "UNIDADES", 1, 1,
+         "VENDEDOR FICTICIO", 100, 0],
+        ["ENERO", "12345 T", "GLP ENVASADO", "ENVASADO", "INDIRECTA", "UNIDADES", 1, 1,
+         "VENDEDOR FICTICIO", 200, 0],
+        ["ENERO", "A12345", "GLP ENVASADO", "ENVASADO", "INDIRECTA", "UNIDADES", 1, 1,
+         "VENDEDOR FICTICIO", 250, 0],
+        ["ENERO", "VENTAS E", "GLP ENVASADO", "ENVASADO", "INDIRECTA", "UNIDADES", 1, 1,
+         "VENDEDOR FICTICIO", 308456.74, 0],
+    ]})
+
+    r = procesar.procesar_archivo(ruta)[0]
+
+    assert r["calidad"]["placas_formato_antiguo_detectadas"] == 3
+    assert r["calidad"]["placas_formato_antiguo_recuperadas"] == 2
+    assert r["calidad"]["filas_proyecto_sin_digitos"] == 1
+    assert r["calidad"]["kg_proyecto_sin_digitos"] == pytest.approx(308456.74)
+    df = procesar.leer_tabla("ventas_unidad_mes")
+    assert df["placa_norm"].tolist() == ["T12345", "12345T", "A12345", None]
+
+
 def test_ventas_detalle_deriva_kg(lago, tmp_path):
     enc = ["#", "Proyecto", "Codigo Articulo", "Descripcion", "Unidad", "Cantidad", "Precio", "Importe", "DocDate",
            "CardCode", "CardName", "Indicator", "Documento", "Vendedor"]
