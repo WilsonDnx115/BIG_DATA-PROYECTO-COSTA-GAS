@@ -80,7 +80,8 @@ def _validar(datos: dict) -> dict:
 
 
 VALIDA = {"id_alerta": "S12-0001", "estado": "confirmada", "causa": "digitacion",
-          "nivel_evidencia": "2", "nota": "factura F001-1 y orden SCOP con kg distintos"}
+          "nivel_evidencia": "2", "evidencia_ref": "factura F001-1",
+          "nota": "factura F001-1 y orden SCOP con kg distintos"}
 
 
 @pytest.mark.skipif(NODE is None, reason="node no está instalado")
@@ -88,7 +89,8 @@ def test_una_revision_valida_se_envia_sin_revisor():
     r = _validar(VALIDA)
     assert r["ok"] is True
     assert r["cuerpo"] == {"id_alerta": "S12-0001", "estado": "confirmada", "causa": "digitacion",
-                           "nivel_evidencia": 2, "nota": VALIDA["nota"]}
+                           "nivel_evidencia": 2, "evidencia_ref": "factura F001-1",
+                           "nota": VALIDA["nota"]}
     assert "revisor" not in r["cuerpo"]
 
 

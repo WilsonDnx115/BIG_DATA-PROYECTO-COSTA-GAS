@@ -48,6 +48,20 @@ def muestra_ciega(alertas: pd.DataFrame, top: pd.DataFrame,
     return ciega, azar.id_alerta.tolist()
 
 
+def _identidades_del_autor(autor_modelo: str) -> set[str]:
+    """El autor escrito y su hash: el portal guarda `revisor_hash`, no el nombre.
+
+    Comparar solo contra el nombre en claro dejaba pasar al autor del modelo como
+    revisor, porque un hash nunca coincide con el literal. Si no hay sal no se
+    puede verificar nada, y el control falla cerrado en vez de aprobar a ciegas.
+    """
+    nombre = autor_modelo.strip()
+    identidades = {nombre.casefold()}
+    from src.portal.revision import revisor_hash  # noqa: PLC0415  (evita el ciclo de import)
+    identidades.add(revisor_hash(nombre).casefold())
+    return identidades
+
+
 def _revisiones(revisiones: pd.DataFrame | None, autor_modelo: str, ids: set) -> pd.DataFrame:
     campos = ['id_alerta', 'confirmada', 'revisor_id', 'evidencia_ref']
     if revisiones is None:
@@ -61,10 +75,12 @@ def _revisiones(revisiones: pd.DataFrame | None, autor_modelo: str, ids: set) ->
     if not r.loc[completadas, 'confirmada'].isin([True, False, 1, 0]).all():
         raise ValueError('confirmada debe ser booleana, 0/1 o nula')
     terminadas = r.loc[completadas]
-    if len(terminadas) and (not autor_modelo.strip() or terminadas.revisor_id.fillna('').str.strip().eq('').any()
-                           or terminadas.revisor_id.str.strip().str.casefold().eq(autor_modelo.strip().casefold()).any()
-                           or terminadas.evidencia_ref.fillna('').str.strip().eq('').any()):
-        raise ValueError('Toda decisión requiere revisor distinto del autor y referencia de evidencia')
+    if len(terminadas):
+        autores = _identidades_del_autor(autor_modelo)
+        if (not autor_modelo.strip() or terminadas.revisor_id.fillna('').str.strip().eq('').any()
+                or terminadas.revisor_id.str.strip().str.casefold().isin(autores).any()
+                or terminadas.evidencia_ref.fillna('').str.strip().eq('').any()):
+            raise ValueError('Toda decisión requiere revisor distinto del autor y referencia de evidencia')
     return r.set_index('id_alerta', drop=False)
 
 
@@ -102,7 +118,7 @@ def metricas(alertas: pd.DataFrame, top: pd.DataFrame, ids_azar: list[str], peri
         if not casos.confirmado_documentalmente.isin([True]).all():
             raise ValueError('Los casos conocidos deben estar confirmados documentalmente')
         if len(casos) and (not autor_modelo.strip() or casos.revisor_id.fillna('').str.strip().eq('').any()
-                          or casos.revisor_id.str.strip().str.casefold().eq(autor_modelo.strip().casefold()).any()
+                          or casos.revisor_id.str.strip().str.casefold().isin(_identidades_del_autor(autor_modelo)).any()
                           or casos.evidencia_ref.fillna('').str.strip().eq('').any()):
             raise ValueError('Casos conocidos requieren revisión independiente y evidencia')
         n_casos = len(casos)

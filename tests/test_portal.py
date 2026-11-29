@@ -310,7 +310,8 @@ def test_una_vista_que_todavia_no_existe_se_declara_sin_vista():
 # --- revision ----------------------------------------------------------------
 
 REVISION = {"id_alerta": "AL-2023-0001", "estado": "confirmada",
-            "causa": "pago_tardio", "nivel_evidencia": 2}
+            "causa": "pago_tardio", "nivel_evidencia": 2,
+            "evidencia_ref": "factura F001-1234"}
 
 
 @pytest.fixture(autouse=True)

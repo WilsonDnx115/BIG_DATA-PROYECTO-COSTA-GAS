@@ -277,7 +277,10 @@
 
   var CAUSAS = ["digitacion", "pago_tardio", "entrega_parcial", "nota_credito",
                 "sustraccion_confirmada", "sin_explicar"];
-  var ESTADOS = ["confirmada", "descartada"];
+  var ESTADOS = ["confirmada", "descartada", "sin_concluir"];
+  // «sin concluir» no es una decision: queda sin referencia y el modulo no la cuenta.
+  var ESTADOS_DECIDIDOS = ["confirmada", "descartada"];
+  var REF_MAXIMA = 200;
   var NIVELES = [1, 2, 3];                       // Tabla 4.8f
   var NIVEL_SUSTRACCION = 3;
   var NOTA_MAXIMA = 500;
@@ -292,12 +295,20 @@
     var d = datos || {};
     var id = String(d.id_alerta || "").trim();
     if (!ID_ALERTA.test(id)) { return { ok: false, error: "El id de la alerta solo admite letras, números, guion y guion bajo (hasta 64)." }; }
-    if (ESTADOS.indexOf(d.estado) < 0) { return { ok: false, error: "Elige si la alerta queda confirmada o descartada." }; }
+    if (ESTADOS.indexOf(d.estado) < 0) { return { ok: false, error: "Elige si la alerta queda confirmada, descartada o sin concluir." }; }
     if (CAUSAS.indexOf(d.causa) < 0) { return { ok: false, error: "Elige una de las seis causas." }; }
     var nivel = parseInt(d.nivel_evidencia, 10);
     if (NIVELES.indexOf(nivel) < 0) { return { ok: false, error: "Elige el nivel de evidencia: 1, 2 o 3." }; }
     if (d.causa === "sustraccion_confirmada" && nivel !== NIVEL_SUSTRACCION) {
       return { ok: false, error: "«Sustracción confirmada» solo existe en el nivel 3, verificado en campo." };
+    }
+    var ref = String(d.evidencia_ref || "").trim();
+    if (!ref && ESTADOS_DECIDIDOS.indexOf(d.estado) >= 0) {
+      return { ok: false, error: "Escribe el documento o registro que miraste: sin referencia la decisión no se puede cargar." };
+    }
+    if (ref.length > REF_MAXIMA) { return { ok: false, error: "La referencia admite hasta 200 caracteres." }; }
+    if (ref.indexOf("'") >= 0 || ref.indexOf("--") >= 0) {
+      return { ok: false, error: "La referencia no admite comillas simples ni «--»." };
     }
     var nota = String(d.nota || "").trim();
     if (nota.length > NOTA_MAXIMA) { return { ok: false, error: "La nota admite hasta 500 caracteres." }; }
@@ -305,6 +316,7 @@
       return { ok: false, error: "La nota no admite comillas simples ni «--»." };
     }
     var cuerpo = { id_alerta: id, estado: d.estado, causa: d.causa, nivel_evidencia: nivel };
+    if (ref) { cuerpo.evidencia_ref = ref; }
     if (nota) { cuerpo.nota = nota; }
     return { ok: true, cuerpo: cuerpo };
   }
@@ -336,6 +348,7 @@
       estado: marcado ? marcado.value : "",
       causa: form.elements.causa.value,
       nivel_evidencia: form.elements.nivel_evidencia.value,
+      evidencia_ref: form.elements.evidencia_ref.value,
       nota: form.elements.nota.value
     };
   }

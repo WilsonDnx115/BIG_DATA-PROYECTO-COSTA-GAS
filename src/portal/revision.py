@@ -35,11 +35,15 @@ TABLA = "revision_alerta"
 # Las seis causas del informe v16 (seccion 4.3): no hay una septima opcion.
 CAUSAS = ("digitacion", "pago_tardio", "entrega_parcial", "nota_credito",
           "sustraccion_confirmada", "sin_explicar")
-ESTADOS = ("confirmada", "descartada")
+ESTADOS = ("confirmada", "descartada", "sin_concluir")
+# `sin_concluir` no es una decision: queda sin referencia y el modulo la cuenta como
+# no terminada (`confirmada` nula en `evaluacion_base._revisiones`).
+ESTADOS_DECIDIDOS = ("confirmada", "descartada")
 EVIDENCIAS = (1, 2, 3)
 EVIDENCIA_SUSTRACCION = 3
 ID_ALERTA = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 NOTA_MAXIMA = 500
+EVIDENCIA_REF_MAXIMA = 200
 
 
 class CausaNoValida(ValueError):
@@ -91,9 +95,15 @@ def validar(cuerpo: dict, revisor: str) -> dict:
         raise EvidenciaNoValida(
             "«sustraccion_confirmada» solo existe en el nivel 3, verificado en campo")
 
+    # `evaluacion_base._revisiones` levanta si una decision terminada llega sin
+    # referencia, asi que el formulario la exige aqui y no al cargar el lote.
+    ref = cuerpo.get("evidencia_ref")
+    referencia = (_texto(ref, "evidencia_ref", EVIDENCIA_REF_MAXIMA)
+                  if ref or estado in ESTADOS_DECIDIDOS else None)
+
     nota = cuerpo.get("nota")
     return {"id_alerta": id_alerta, "estado": estado, "causa": causa,
-            "nivel_evidencia": evidencia,
+            "nivel_evidencia": evidencia, "evidencia_ref": referencia,
             "nota": _texto(nota, "nota", NOTA_MAXIMA) if nota else None,
             "revisor_hash": revisor_hash(revisor),
             "revisado_en": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -102,10 +112,11 @@ def validar(cuerpo: dict, revisor: str) -> dict:
 def sentencia(fila: dict, base: str = BASE, tabla: str = TABLA) -> str:
     """El unico SQL que esta funcion sabe escribir: un INSERT de una fila."""
     nota = "NULL" if fila["nota"] is None else f"'{fila['nota']}'"
+    ref = "NULL" if fila["evidencia_ref"] is None else f"'{fila['evidencia_ref']}'"
     return (f"INSERT INTO {base}.{tabla} "
-            "(id_alerta, estado, causa, nivel_evidencia, nota, revisor_hash, revisado_en) "
+            "(id_alerta, estado, causa, nivel_evidencia, evidencia_ref, nota, revisor_hash, revisado_en) "
             f"VALUES ('{fila['id_alerta']}', '{fila['estado']}', '{fila['causa']}', "
-            f"{fila['nivel_evidencia']}, {nota}, '{fila['revisor_hash']}', "
+            f"{fila['nivel_evidencia']}, {ref}, {nota}, '{fila['revisor_hash']}', "
             f"from_iso8601_timestamp('{fila['revisado_en']}'))")
 
 
