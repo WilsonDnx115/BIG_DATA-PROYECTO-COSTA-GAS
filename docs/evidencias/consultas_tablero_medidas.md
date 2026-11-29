@@ -67,3 +67,39 @@ Medir las consultas era lo único que se podía adelantar sin la cuenta. Sigue f
 titular: crear la cuenta de Grafana Cloud, crear la clave de acceso de `svc-dashboard` —que existe
 en la cuenta y **no tiene clave**— y configurar el origen de datos de Athena. Hasta entonces los
 cuatro JSON del repositorio no se pueden importar a ninguna parte.
+
+---
+
+## Segunda medición: las dos consultas que cambiaron después (28/11/2026)
+
+Bruno reescribió `resumen.sql` (BR03, etiquetas del KPI 1) y `revision_ciega.sql` (BR09, que pasa
+a leer la vista `v_revision_ciega`) después de la medición de arriba, así que esas dos filas
+quedaron viejas. Se volvieron a correr sobre `main` ya fusionado (`75bafc1`), en el workgroup
+`costagas-wg`, con `anio = 2020`, `mes = 12`, `producto = '__all'`, `rol = '__all'` y
+`umbral_kpi1 = 0.02`.
+
+Antes hubo que **desplegar las nueve vistas**, porque `v_revision_ciega` no existía en Athena:
+`python -m sql.athena.crear_tablas --solo vistas`, las nueve en `SUCCEEDED`; la de
+`v_revision_ciega` es `5239e226-da01-4983-a4f6-4b58af8c0c03`. Un `CREATE OR REPLACE VIEW` no
+escanea datos: US$ 0.00.
+
+| Consulta | Estado | QueryExecutionId | Escaneado | Tiempo |
+|---|---|---|---|---|
+| `resumen.sql` (BR03) | SUCCEEDED | `c419dcab-540b-46b6-a34e-903ade76cab5` | 7 244 B | 2 991 ms |
+| `revision_ciega.sql` (BR09) | SUCCEEDED | `69b98327-fea8-4c3a-b880-9eb43f34d72e` | 1 295 B | 1 086 ms |
+
+**La revisión ciega es ciega.** Las columnas que devuelve `revision_ciega.sql` son `id_alerta`,
+`senal`, `tipo`, `resolucion`, `fecha`, `unidad_id`, `rol`, `factura_id`, `codigo_scop`, `kg`,
+`motivo`, `fuentes`, `semana_revision`, `anio` y `mes`: **no vienen `puntaje`, `probabilidad` ni
+`grado_evidencia`**, que es lo que pide el protocolo. Lo comprueba también
+`tests/test_tablero_paginas.py`.
+
+`resumen.sql` ya devuelve el bloque de calidad en forma larga (`tabla`, `dimension`, `valor`,
+`meta`, `cumple`, `fecha_control`) junto con los cinco KPI y las etiquetas de merma y de stock: el
+`COLUMN_NOT_FOUND` de la primera medición está resuelto.
+
+**Costo:** las dos consultas juntas escanearon 8 539 B. Athena cobra un mínimo de 10 MB por
+consulta, así que son US$ 0.0001 en total.
+
+**Lo que esto no acredita:** que el tablero se vea. Las consultas responden; importar las seis
+páginas sigue esperando la cuenta de Grafana Cloud del titular.

@@ -186,7 +186,7 @@ no se pinta en verde.
 | Inicio de sesión del portal | funciona en el portal publicado | [portal_403_url_de_funcion.md](../evidencias/portal_403_url_de_funcion.md) |
 | Subida, estado, KPI y revisión desde el portal publicado | **no funcionan**: las funciones responden 403; la corrección (ADR 0032) está probada en local y sin desplegar | [portal_403_url_de_funcion.md](../evidencias/portal_403_url_de_funcion.md); `PLAN.md`, W22 |
 | Páginas de Grafana | escritas y versionadas en `dashboards/grafana/`; **la cuenta de Grafana Cloud no está creada** | [pedido_al_titular.md](../coordinacion/pedido_al_titular.md), punto 2 |
-| Página 06 Revisión ciega | en `main`; la vista `v_revision_ciega` **no está desplegada** en el catálogo | `aws glue get-table`, 28/11/2026: EntityNotFound |
+| Página 06 Revisión ciega | en `main`; la vista `v_revision_ciega` **ya está desplegada** y su consulta corrió en Athena (1 295 B, sin puntaje ni probabilidad en la respuesta) | [consultas_tablero_medidas.md](../evidencias/consultas_tablero_medidas.md), segunda medición |
 | KPI 4 y semáforo | **bloqueados por calidad**: las 287 filas de `fact_unidad_mes` salieron con `calidad_fuente_bloqueada` | [corrida_gold_2026-11-28.md](../evidencias/corrida_gold_2026-11-28.md) |
 | Página 04 Mercado | sin dato hasta que corran los extractores externos | [README del tablero](../../dashboards/grafana/README.md) |
 | Control previo al pago por factura | **no implementado**: no existe la función en `src/controles/` | `src/controles/` contiene `jwt.py` y `plantillas/` |
