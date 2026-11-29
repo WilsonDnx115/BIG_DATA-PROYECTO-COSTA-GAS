@@ -76,7 +76,7 @@ def _texto(valor):
 
 
 def _alertas(df, senal: str, motivo, *, kg, puntaje=None, tipo="regla", unidad=None, rol=None,
-             factura=None, scop=None, valor=None):
+             factura=None, scop=None, valor=None, detalle=None):
     """Lleva las filas que disparan una señal al contrato `fact_alerta_base`.
 
     `valor` (S/) queda nulo salvo en el control de sobrecobros del F08, el único caso en que
@@ -84,11 +84,16 @@ def _alertas(df, senal: str, motivo, *, kg, puntaje=None, tipo="regla", unidad=N
 
     El id es determinístico (SHA-256 de señal, tipo, resolución, fecha, unidad, factura y
     motivo, 24 caracteres), así la misma alerta en otra corrida tiene el mismo id y el
-    MERGE en Iceberg no la duplica.
+    MERGE en Iceberg no la duplica. `detalle` entra al id cuando la resolución es más fina
+    que esos campos: S10 es por línea de venta, y en 2020 las líneas no traen documento ni
+    cliente (s10_id_por_linea.md); sin él, varias líneas del mismo día compartían el id.
     """
     from pyspark.sql import functions as F  # noqa: PLC0415
 
     regla = REGLAS[senal]
+    if detalle is not None:
+        df = df.withColumn("_detalle_alerta", detalle)
+        df_detalle = F.col("_detalle_alerta")
     out = df.select(
         F.lit(senal).alias("senal"),
         _texto(tipo).alias("tipo"),
@@ -105,11 +110,14 @@ def _alertas(df, senal: str, motivo, *, kg, puntaje=None, tipo="regla", unidad=N
         F.lit("pendiente").alias("estado_revision"),
         _texto(motivo).alias("motivo"),
         F.lit(",".join(regla["fuentes"])).alias("fuentes"),
+        *([df_detalle] if detalle is not None else []),
     )
     out = out.withColumn("anio", F.year("fecha")).withColumn("mes", F.month("fecha"))
-    clave = F.concat_ws("|", *[F.coalesce(F.col(c).cast("string"), F.lit(""))
-                               for c in ("senal", "tipo", "resolucion", "fecha", "unidad_id",
-                                         "factura_id", "motivo")])
+    partes = [F.coalesce(F.col(c).cast("string"), F.lit(""))
+              for c in ("senal", "tipo", "resolucion", "fecha", "unidad_id", "factura_id", "motivo")]
+    if detalle is not None:
+        partes.append(F.coalesce(df_detalle.cast("string"), F.lit("")))
+    clave = F.concat_ws("|", *partes)
     return out.withColumn("id_alerta", F.substring(F.sha2(clave, 256), 1, 24)).select(*COLUMNAS_ALERTA)
 
 
@@ -222,7 +230,16 @@ def s10_ventas(ventas_detalle, aplicar_ventana: bool = True):
     motivo = "precio_bajo_mediana_del_canal_y_presentacion" if "canal" in v.columns         else "precio_bajo_mediana_de_la_presentacion"
     return _alertas(d, "S10", motivo, kg=F.col("kg"),
                     puntaje=F.lit(1.0) - F.col("precio_unitario") / F.col("_mediana"),
-                    unidad=F.col("cliente_id"), rol="cliente", factura=F.col("documento"))
+                    unidad=F.col("cliente_id"), rol="cliente", factura=F.col("documento"),
+                    detalle=_procedencia(d))
+
+
+def _procedencia(df):
+    """Archivo, hoja y fila de origen de cada línea: estable entre corridas de la misma entrega."""
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    columnas = [c for c in ("origen", "hoja", "fila", "linea") if c in df.columns]
+    return F.concat_ws("|", *[F.coalesce(F.col(c).cast("string"), F.lit("")) for c in columnas])         if columnas else None
 
 
 def puente_cliente_distribuidor(clientes, sal: str):

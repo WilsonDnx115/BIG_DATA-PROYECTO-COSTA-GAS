@@ -383,6 +383,26 @@ def test_s10_doce_por_ciento_bajo_la_mediana_dispara_y_cinco_no(spark):
     assert fila["valor_soles"] is None
 
 
+def test_s10_lineas_sin_documento_del_mismo_dia_no_comparten_id(spark):
+    """En 2020 las líneas no traen documento ni cliente: la procedencia las distingue."""
+    from src.glue import senales_spark
+
+    v = _ventas_detalle([
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 100.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 100.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 100.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 80.0, 10.0, None),
+        (None, "2020-05-03", "GLP10", "GLP 10 KG", True, 80.0, 10.0, None),
+    ])
+    v["origen"], v["hoja"], v["fila"] = "ventas_2020.xlsx", "Hoja1", range(2, 7)
+    a = senales_spark.s10_ventas(_a_spark(spark, v))
+    ids = [r["id_alerta"] for r in a.take(10)]
+    assert len(ids) == 2 and len(set(ids)) == 2
+    otra = [r["id_alerta"] for r in senales_spark.s10_ventas(_a_spark(spark, v)).take(10)]
+    assert sorted(ids) == sorted(otra)                                   # el mismo id en otra corrida
+    assert "_detalle_alerta" not in a.columns
+
+
 def test_s10_compara_cada_articulo_con_su_propia_mediana(spark):
     from src.glue import senales_spark
 
