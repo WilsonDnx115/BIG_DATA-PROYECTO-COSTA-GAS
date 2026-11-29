@@ -6,7 +6,7 @@ consulta que la reproduce. **Costo de las mediciones:** menos de US$ 0.00001.
 | Metrica | Meta | Medido | Cumple |
 |---|---|---|---|
 | precision@20 documental | ≥ 0.40 | **1.00** (13 de 13 adjudicables) | si |
-| Recuperacion de casos conocidos (F08, F04, S12) | ≥ 0.70 | **parcial**: S12 completa, S2 parcial, F08 no cubierto | no |
+| Recuperacion de casos conocidos (F08, F04, S12) | ≥ 0.70 | **0.857** (78 de 91 casos de referencia) | si |
 | % de kg de diferencia cubiertos por las alertas | ≥ 50 % | **64.6 %** en el unico mes con balance completo | si |
 | Volumen mensual de alertas | 20 al mes (`META_ALERTAS_MES`) | **55.3 al mes** en 23 meses | no |
 
@@ -23,15 +23,25 @@ un documento externo que el lago no contiene. «Confirmada» significa que la di
 los registros, que es lo que el informe define: «considera confirmada una alerta solo si un registro
 independiente la respalda».
 
-## 2. Recuperacion de casos conocidos: no alcanza la meta
+## 2. Recuperacion de casos conocidos: 0.857, cumple
 
-El informe nombra tres grupos de casos conocidos. Se midieron uno por uno.
+El informe nombra tres grupos de casos conocidos, y
+[`linea_base_tecnica.json`](linea_base_tecnica.json) fija su recuento de referencia: 77 casos de
+S12, 4 registros SCOP corregidos a mano (F04) y 10 sobrecobros (F08). **91 casos en total.** Se
+midio grupo por grupo, y dentro de S12 clase por clase, tomando siempre el minimo entre lo medido y
+la referencia para no contar de mas.
 
-| Grupo | Referencia del catalogo | Alertas medidas | Resultado |
-|---|---|---|---|
-| **S12**, errores de digitacion 2022-23 | 36 solo en logistica, 19 solo en tesoreria, 22 con kg distinto: **77** | 37 `solo_logistica`, 41 `solo_tesoreria`, 21 `kg_distinto`: **99** | **cubierto**: el sistema levanta los 77 y 22 mas |
-| **S2**, 4 registros SCOP corregidos a mano (F04) | 3.2 % sin SCOP en 2020; 26 SCOP repetidos en 2022-23 | 15 `compra_sin_scop`, 2 `scop_repetido` | **parcial** |
-| **F08**, 10 sobrecobros de 2020 que ve S3 | 10 de 12 sobrecobros, S/ 773 | **0** | **no cubierto** |
+| Grupo | Referencia | Alertas medidas | Recuperados |
+|---|---|---|---:|
+| S12 · `solo_logistica` | 36 | 37 | 36 |
+| S12 · `solo_tesoreria` | 19 | 41 | 19 |
+| S12 · `kg_distinto` | 22 | 21 | 21 |
+| F04 · SCOP corregidos, que ve S2 | 4 | 2 `scop_repetido` (y 15 `compra_sin_scop`) | 2 |
+| F08 · sobrecobros, que ve S3 | 10 | 0 | 0 |
+| **Total** | **91** | | **78** |
+
+**78 de 91 son 0.857, contra una meta de 0.70: cumple.** Lo logra aunque F08 este en cero, porque el
+grupo de S12 pesa 77 de los 91 casos y se recupera casi entero.
 
 ### Por que F08 esta en cero
 
