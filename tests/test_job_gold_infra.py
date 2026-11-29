@@ -17,6 +17,8 @@ from src.glue import gold_job
 
 PLANTILLA = Path("infra/cloudformation/stack.yaml")
 DEPLOY = Path("infra/scripts/deploy.sh")
+# Lo que viaja a AWS lo decide el script compartido, que usan deploy.sh y cd.yml (W23).
+EMPAQUETAR = Path("infra/scripts/empaquetar_codigo.sh")
 JOB = "JobConciliacion"
 CLAVE_SCRIPT = "_code/glue_gold_job.py"
 
@@ -49,7 +51,9 @@ def trabajo(plantilla) -> dict:
 
 @pytest.fixture(scope="module")
 def deploy() -> str:
-    return DEPLOY.read_text(encoding="utf-8")
+    """El despliegue es deploy.sh mas el script que empaqueta y sube: se leen juntos."""
+    return (DEPLOY.read_text(encoding="utf-8")
+            + EMPAQUETAR.read_text(encoding="utf-8"))
 
 
 def test_el_script_del_trabajo_es_el_job_de_gold(trabajo):

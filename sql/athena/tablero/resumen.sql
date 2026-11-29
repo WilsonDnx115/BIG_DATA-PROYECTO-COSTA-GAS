@@ -127,7 +127,44 @@ kpi AS (
       LEFT JOIN k5 ON k5.anio = v.anio AND k5.mes = v.mes
 ),
 -- calidad_silver guarda un control por corrida, no por mes del dato: no tiene anio/mes que
--- filtrar. Se toma el último control de cada tabla y dimensión.
+-- filtrar. Se toma el último control de cada tabla y se desdobla en una fila por dimensión.
+--
+-- La tabla es ANCHA (una columna por dimensión) y esta página la necesita LARGA. El contrato
+-- de la tabla es la fuente de verdad (sql/athena/ddl/gold_calidad_silver.sql), así que se
+-- adapta la consulta, no la tabla. Medido el 28/11/2026: la versión anterior de esta consulta
+-- pedía una columna `dimension` que nunca existió y fallaba con COLUMN_NOT_FOUND
+-- (docs/evidencias/consultas_tablero_medidas.md).
+--
+-- `meta` queda en NULL a propósito: la tabla no guarda el umbral de cada dimensión, solo qué
+-- metas se incumplieron. Inventar aquí el valor de config.py sería publicar una cifra sin
+-- fuente en el dato. `cumple` sí se puede decir: es que la dimensión no esté en
+-- `metas_incumplidas`.
+ultimo_control AS (
+    SELECT tabla, generado_utc, metas_incumplidas,
+           completitud, unicidad, placa_valida, kg_con_placa_valida, kg_positivo,
+           scop_presente, fecha_valida, documento_presente, mes_reconocido,
+           entidad_id_presente,
+           row_number() OVER (PARTITION BY tabla ORDER BY generado_utc DESC) AS orden
+      FROM costagas_gold.calidad_silver
+),
+calidad_larga AS (
+    SELECT tabla, generado_utc, metas_incumplidas, d.dimension, d.valor
+      FROM ultimo_control
+     -- Dos arreglos en paralelo, no un arreglo de filas: `UNNEST` de varios arreglos devuelve
+     -- una columna por arreglo, que es lo que esta consulta necesita. El arreglo de `ROW`
+     -- devuelve una sola columna y responde MISMATCHED_COLUMN_ALIASES (medido el 28/11/2026).
+     -- Los dos arreglos van en el MISMO orden: si se agrega una dimensión, va en los dos.
+     CROSS JOIN UNNEST(
+            ARRAY['completitud', 'unicidad', 'placa_valida', 'kg_con_placa_valida',
+                  'kg_positivo', 'scop_presente', 'fecha_valida', 'documento_presente',
+                  'mes_reconocido', 'entidad_id_presente'],
+            ARRAY[completitud, unicidad, placa_valida, kg_con_placa_valida,
+                  kg_positivo, scop_presente, fecha_valida, documento_presente,
+                  mes_reconocido, entidad_id_presente]
+        ) AS d (dimension, valor)
+     WHERE orden = 1
+       AND d.valor IS NOT NULL
+),
 calidad AS (
     SELECT 'calidad' AS bloque,
            CAST(NULL AS varchar) AS periodo,
@@ -142,18 +179,13 @@ calidad AS (
            CAST(NULL AS double)  AS kpi4_soles_por_t,
            CAST(NULL AS double)  AS kpi5_pct,
            CAST(NULL AS bigint)  AS kpi5_n_revisadas,
-           tabla, dimension,
+           tabla,
+           dimension,
            CAST(valor AS double) AS valor,
-           CAST(meta AS double)  AS meta,
-           cumple,
-           CAST(fecha_control AS varchar) AS fecha_control
-      FROM (
-            SELECT tabla, dimension, valor, meta, cumple, fecha_control,
-                   row_number() OVER (PARTITION BY tabla, dimension
-                                      ORDER BY fecha_control DESC) AS orden
-              FROM costagas_gold.calidad_silver
-           )
-     WHERE orden = 1
+           CAST(NULL AS double)  AS meta,
+           NOT contains(COALESCE(metas_incumplidas, ARRAY[]), dimension) AS cumple,
+           CAST(generado_utc AS varchar) AS fecha_control
+      FROM calidad_larga
 )
 SELECT * FROM kpi
 UNION ALL

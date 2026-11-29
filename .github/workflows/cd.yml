@@ -5,8 +5,16 @@
 # rama main (ver RolDespliegueGithub en infra/cloudformation/stack.yaml).
 #
 # El cambio nunca se aplica solo: el primer trabajo crea un change set y lo
-# muestra; el segundo lo ejecuta y solo arranca cuando alguien aprueba el
+# muestra; el segundo publica, y solo arranca cuando alguien aprueba el
 # environment «produccion», que el titular configura en GitHub.
+#
+# Publicar es tres cosas, no una. El stack solo describe la infraestructura: si el
+# trabajo se quedara en ejecutar el change set, las Lambdas seguirian corriendo el
+# codigo del commit anterior y el portal publicado seguiria siendo el viejo. Por eso
+# el segundo trabajo usa los mismos scripts que `deploy.sh`
+# (`empaquetar_codigo.sh` y `publicar_portal.sh`): un solo sitio decide que viaja a AWS.
+# Por lo mismo arranca aunque el change set no traiga cambios, porque un commit puede
+# tocar `src/` o `portal/` sin tocar la plantilla.
 #
 # Mientras el rol de despliegue no exista (secreto AWS_ROL_DESPLIEGUE vacío), el trabajo
 # corre las pruebas y cfn-lint y se detiene antes de pedir credenciales, con un aviso: no
@@ -20,6 +28,7 @@ on:
       - infra/**
       - src/**
       - contracts/**
+      - portal/**
       - .github/workflows/cd.yml
   workflow_dispatch:
 
@@ -107,20 +116,49 @@ jobs:
           aws cloudformation describe-change-set --stack-name "$STACK" --change-set-name "${{ steps.crear.outputs.nombre }}" --query "Changes[].ResourceChange.{Accion:Action,Recurso:LogicalResourceId,Tipo:ResourceType,Reemplazo:Replacement}" --output table
           echo "Revise que no haya ningun Remove ni Replacement=True inesperado antes de aprobar."
 
-  aplicar:
-    name: Ejecutar el change set
+  publicar:
+    name: Ejecutar el change set y publicar
     needs: plan
-    if: needs.plan.outputs.cambios == 'si'
+    # `cambios` solo trae valor si el paso del change set corrio, y ese paso solo corre
+    # cuando el secreto del rol existe: sin cuenta configurada no hay nada que publicar.
+    if: needs.plan.outputs.cambios != ''
     runs-on: ubuntu-latest
     environment: produccion        # la aprobacion la configura el titular en GitHub
+    env:
+      CODE_BUCKET: costagas-code-${{ vars.PROYECTO_SUFIJO }}
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROL_DESPLIEGUE }}
           aws-region: us-east-2
 
-      - name: Ejecutar
+      # Antes del change set: una funcion nueva tiene que nacer con el codigo de este commit.
+      - name: Subir el codigo
+        run: ./infra/scripts/empaquetar_codigo.sh
+
+      - name: Ejecutar el change set
+        if: needs.plan.outputs.cambios == 'si'
         run: |
           aws cloudformation execute-change-set --stack-name "$STACK" --change-set-name "${{ needs.plan.outputs.nombre }}"
           aws cloudformation wait stack-update-complete --stack-name "$STACK"
           aws cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].StackStatus" --output text
+
+      # Despues del change set: una funcion que ya existia sigue con el codigo viejo
+      # hasta que se la apunta al zip nuevo.
+      - name: Actualizar el codigo de las funciones
+        run: ./infra/scripts/empaquetar_codigo.sh --actualizar-funciones
+
+      - name: Publicar el portal
+        run: ./infra/scripts/publicar_portal.sh
+
+      - name: Resumen
+        run: |
+          echo "### Desplegado desde ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- change set: ${{ needs.plan.outputs.cambios == 'si' && 'ejecutado' || 'sin cambios en la plantilla' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- codigo de las funciones y portal: publicados" >> "$GITHUB_STEP_SUMMARY"

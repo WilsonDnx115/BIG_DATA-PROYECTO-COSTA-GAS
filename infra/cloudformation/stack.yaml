@@ -623,6 +623,18 @@ Resources:
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
+  # Las URL de funcion NO son publicas: las firma CloudFront con SigV4 (OAC) y Lambda
+  # las acepta solo desde esta distribucion. Asi el portal no necesita una politica de
+  # recurso abierta, que ademas la cuenta rechaza (docs/evidencias/portal_403_url_de_funcion.md).
+  AccesoOrigenFunciones:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub costagas-funciones-oac-${Sufijo}
+        OriginAccessControlOriginType: lambda
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
   DistribucionPortal:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -637,6 +649,67 @@ Resources:
             DomainName: !GetAtt BucketPortal.RegionalDomainName
             OriginAccessControlId: !GetAtt AccesoOrigenPortal.Id
             S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: fn-firmar
+            DomainName: !Select [2, !Split ["/", !GetAtt UrlPortalFirmar.FunctionUrl]]
+            OriginAccessControlId: !GetAtt AccesoOrigenFunciones.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+          - Id: fn-estado
+            DomainName: !Select [2, !Split ["/", !GetAtt UrlPortalEstado.FunctionUrl]]
+            OriginAccessControlId: !GetAtt AccesoOrigenFunciones.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+          - Id: fn-kpis
+            DomainName: !Select [2, !Split ["/", !GetAtt UrlPortalKpis.FunctionUrl]]
+            OriginAccessControlId: !GetAtt AccesoOrigenFunciones.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+          - Id: fn-revision
+            DomainName: !Select [2, !Split ["/", !GetAtt UrlPortalRevision.FunctionUrl]]
+            OriginAccessControlId: !GetAtt AccesoOrigenFunciones.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        CacheBehaviors:
+          - PathPattern: /api/firmar*
+            TargetOriginId: fn-firmar
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            # CachingDisabled y AllViewerExceptHostHeader, politicas administradas: el origen
+            # firmado necesita el Host del propio Lambda, no el del visitante.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - PathPattern: /api/estado*
+            TargetOriginId: fn-estado
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            # CachingDisabled y AllViewerExceptHostHeader, politicas administradas: el origen
+            # firmado necesita el Host del propio Lambda, no el del visitante.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - PathPattern: /api/kpis*
+            TargetOriginId: fn-kpis
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            # CachingDisabled y AllViewerExceptHostHeader, politicas administradas: el origen
+            # firmado necesita el Host del propio Lambda, no el del visitante.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - PathPattern: /api/revision*
+            TargetOriginId: fn-revision
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            # CachingDisabled y AllViewerExceptHostHeader, politicas administradas: el origen
+            # firmado necesita el Host del propio Lambda, no el del visitante.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
         DefaultCacheBehavior:
           TargetOriginId: portal
           ViewerProtocolPolicy: redirect-to-https
@@ -1130,7 +1203,6 @@ Resources:
           LAKE_BUCKET: !Sub costagas-trujillo-lake-${Sufijo}
           COGNITO_USER_POOL_ID: !Ref GrupoUsuariosPortal
           COGNITO_CLIENT_ID: !Ref ClientePortal
-          PORTAL_ORIGEN: !Sub https://${DistribucionPortal.DomainName}
 
   PortalEstado:
     Type: AWS::Lambda::Function
@@ -1150,7 +1222,6 @@ Resources:
           LAKE_BUCKET: !Sub costagas-trujillo-lake-${Sufijo}
           COGNITO_USER_POOL_ID: !Ref GrupoUsuariosPortal
           COGNITO_CLIENT_ID: !Ref ClientePortal
-          PORTAL_ORIGEN: !Sub https://${DistribucionPortal.DomainName}
 
   PortalKpis:
     Type: AWS::Lambda::Function
@@ -1169,7 +1240,6 @@ Resources:
           LAKE_URI: !Sub s3://costagas-trujillo-lake-${Sufijo}
           COGNITO_USER_POOL_ID: !Ref GrupoUsuariosPortal
           COGNITO_CLIENT_ID: !Ref ClientePortal
-          PORTAL_ORIGEN: !Sub https://${DistribucionPortal.DomainName}
           ATHENA_WORKGROUP: !Ref WorkgroupAthena
           BASE_GOLD: !Ref BaseGold
 
@@ -1190,7 +1260,6 @@ Resources:
           LAKE_URI: !Sub s3://costagas-trujillo-lake-${Sufijo}
           COGNITO_USER_POOL_ID: !Ref GrupoUsuariosPortal
           COGNITO_CLIENT_ID: !Ref ClientePortal
-          PORTAL_ORIGEN: !Sub https://${DistribucionPortal.DomainName}
           ATHENA_WORKGROUP: !Ref WorkgroupAthena
           BASE_GOLD: !Ref BaseGold
 
@@ -1198,77 +1267,69 @@ Resources:
     Type: AWS::Lambda::Url
     Properties:
       TargetFunctionArn: !GetAtt PortalFirmar.Arn
-      AuthType: NONE                      # la autorizacion es el token de Cognito
-      Cors:
-        AllowOrigins: [!Sub "https://${DistribucionPortal.DomainName}"]
-        AllowMethods: [POST]
-        AllowHeaders: [authorization, content-type]
-        MaxAge: 600
+      # AWS_IAM: solo entra una peticion firmada, y quien firma es CloudFront. Sin `Cors`,
+      # porque el portal y la funcion quedan en el mismo origen: no hay peticion cruzada.
+      AuthType: AWS_IAM
 
   UrlPortalEstado:
     Type: AWS::Lambda::Url
     Properties:
       TargetFunctionArn: !GetAtt PortalEstado.Arn
-      AuthType: NONE
-      Cors:
-        AllowOrigins: [!Sub "https://${DistribucionPortal.DomainName}"]
-        AllowMethods: [POST]
-        AllowHeaders: [authorization, content-type]
-        MaxAge: 600
+      # AWS_IAM: solo entra una peticion firmada, y quien firma es CloudFront. Sin `Cors`,
+      # porque el portal y la funcion quedan en el mismo origen: no hay peticion cruzada.
+      AuthType: AWS_IAM
 
   UrlPortalKpis:
     Type: AWS::Lambda::Url
     Properties:
       TargetFunctionArn: !GetAtt PortalKpis.Arn
-      AuthType: NONE
-      Cors:
-        AllowOrigins: [!Sub "https://${DistribucionPortal.DomainName}"]
-        AllowMethods: [POST]
-        AllowHeaders: [authorization, content-type]
-        MaxAge: 600
+      # AWS_IAM: solo entra una peticion firmada, y quien firma es CloudFront. Sin `Cors`,
+      # porque el portal y la funcion quedan en el mismo origen: no hay peticion cruzada.
+      AuthType: AWS_IAM
 
   UrlPortalRevision:
     Type: AWS::Lambda::Url
     Properties:
       TargetFunctionArn: !GetAtt PortalRevision.Arn
-      AuthType: NONE
-      Cors:
-        AllowOrigins: [!Sub "https://${DistribucionPortal.DomainName}"]
-        AllowMethods: [POST]
-        AllowHeaders: [authorization, content-type]
-        MaxAge: 600
+      # AWS_IAM: solo entra una peticion firmada, y quien firma es CloudFront. Sin `Cors`,
+      # porque el portal y la funcion quedan en el mismo origen: no hay peticion cruzada.
+      AuthType: AWS_IAM
 
   PermisoUrlPortalFirmar:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunctionUrl
       FunctionName: !Ref PortalFirmar
-      Principal: "*"
-      FunctionUrlAuthType: NONE
+      Principal: cloudfront.amazonaws.com
+      FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
   PermisoUrlPortalEstado:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunctionUrl
       FunctionName: !Ref PortalEstado
-      Principal: "*"
-      FunctionUrlAuthType: NONE
+      Principal: cloudfront.amazonaws.com
+      FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
   PermisoUrlPortalKpis:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunctionUrl
       FunctionName: !Ref PortalKpis
-      Principal: "*"
-      FunctionUrlAuthType: NONE
+      Principal: cloudfront.amazonaws.com
+      FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
 
   PermisoUrlPortalRevision:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunctionUrl
       FunctionName: !Ref PortalRevision
-      Principal: "*"
-      FunctionUrlAuthType: NONE
+      Principal: cloudfront.amazonaws.com
+      FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistribucionPortal}
   # (13) Validacion del detector de desvios (W19, informe 4.3 y Tabla 4.8h).
   #      Corre el codigo de Calidad (`src/sim/validacion.py`, AR06): calibra el
   #      umbral con el escenario A, sin robos, y mide la deteccion sobre el

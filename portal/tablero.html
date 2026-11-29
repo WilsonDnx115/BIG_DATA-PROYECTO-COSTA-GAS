@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Solo scripts propios y la librería de Cognito fijada por versión; llamadas solo a AWS.
+       Los gráficos son SVG dibujado por tablero.js: no hay librería de gráficos ni CDN extra. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.amazonaws.com https://*.on.aws; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Tablero Costa Gas</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera__marca">
+      <span class="cabecera__titulo">Tablero Costa Gas</span>
+      <span class="cabecera__sub">Planta Trujillo · indicadores leídos de Gold con Athena</span>
+    </div>
+    <div class="cabecera__usuario" id="usuario" hidden>
+      <span id="usuario-nombre"></span>
+      <button type="button" class="boton boton--secundario" id="boton-salir">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <nav class="menu" id="menu" hidden aria-label="Páginas del portal">
+    <a href="index.html">Carga de datos</a>
+    <a href="#tablero" aria-current="page">Tablero</a>
+  </nav>
+
+  <p class="aviso" id="aviso" role="status" aria-live="polite" hidden></p>
+
+  <main class="contenido">
+    <!-- Iniciar sesión: el mismo formulario de index.html, porque lo maneja app.js. -->
+    <section class="tarjeta" id="sesion" aria-labelledby="titulo-sesion">
+      <h1 id="titulo-sesion">Iniciar sesión</h1>
+      <form id="form-sesion" autocomplete="on" novalidate>
+        <label for="campo-usuario">Usuario</label>
+        <input id="campo-usuario" name="usuario" type="text" autocomplete="username" required>
+        <label for="campo-clave">Contraseña</label>
+        <input id="campo-clave" name="clave" type="password" autocomplete="current-password" required>
+        <button type="submit" class="boton">Entrar</button>
+      </form>
+      <form id="form-clave-nueva" hidden novalidate>
+        <p>Es tu primer ingreso: define una contraseña nueva (mínimo 12 caracteres, con mayúsculas, minúsculas y números).</p>
+        <label for="campo-clave-nueva">Contraseña nueva</label>
+        <input id="campo-clave-nueva" name="clave_nueva" type="password" autocomplete="new-password" minlength="12" required>
+        <button type="submit" class="boton">Guardar y entrar</button>
+      </form>
+      <p class="error" id="error-sesion" role="alert" hidden></p>
+    </section>
+
+    <!-- Filtros y refresco. Los valores de cada lista salen de los datos, no están escritos. -->
+    <section class="tarjeta" id="tablero" aria-labelledby="titulo-filtros" hidden>
+      <h2 id="titulo-filtros">Filtros</h2>
+      <div class="filtros">
+        <span class="filtro">
+          <label for="filtro-anio">Año</label>
+          <select id="filtro-anio"><option value="">todos</option></select>
+        </span>
+        <span class="filtro">
+          <label for="filtro-mes">Mes</label>
+          <select id="filtro-mes"><option value="">todos</option></select>
+        </span>
+        <span class="filtro">
+          <label for="filtro-rol">Rol</label>
+          <select id="filtro-rol"><option value="">todos</option></select>
+        </span>
+        <span class="filtro">
+          <label for="filtro-refresco">Refresco</label>
+          <select id="filtro-refresco">
+            <option value="0">manual</option>
+            <option value="60">cada minuto</option>
+            <option value="300" selected>cada 5 minutos</option>
+          </select>
+        </span>
+        <button type="button" class="boton" id="boton-refrescar">Refrescar ahora</button>
+      </div>
+      <p class="ayuda" id="texto-refresco" aria-live="polite">Sin consultar todavía.</p>
+      <p class="ayuda">
+        Cada refresco vuelve a consultar Gold: una entrega nueva subida en
+        <a href="index.html">Carga de datos</a> aparece aquí en cuanto el pipeline la publica.
+        Un indicador sin dato se muestra como «sin dato», nunca como cero.
+      </p>
+    </section>
+
+    <!-- Los nueve paneles los pinta tablero.js; el orden es el de PANELES. -->
+    <section class="tarjeta" id="paneles" aria-labelledby="titulo-paneles" hidden>
+      <h2 id="titulo-paneles">Indicadores</h2>
+      <div class="paneles" id="lista-paneles"></div>
+    </section>
+
+    <!-- Bandeja de alertas: identificadores seudonimizados, sin el hash del revisor. -->
+    <section class="tarjeta" id="bandeja" aria-labelledby="titulo-bandeja" hidden>
+      <h2 id="titulo-bandeja">Bandeja de alertas</h2>
+      <p class="ayuda">Una alerta no es un robo confirmado. La revisión ciega se hace en
+        <a href="index.html#revision">Revisión</a>, sin ver lo que opina el modelo.</p>
+      <div class="tabla-envoltura" id="tabla-alertas"></div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <span>Solo se muestran identificadores seudonimizados.</span>
+  </footer>
+
+  <!-- config.js lo genera infra/scripts/deploy.sh (W22) con las salidas del stack; no se versiona. -->
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.12/dist/amazon-cognito-identity.min.js"
+          integrity="sha384-YkDOkBg8dBira7f28t9KbD0tG5OnnuU540fRBz8JgorAXLJOwtakyHNV7m36RDG4"
+          crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+  <!-- tablero.js usa Portal.llamar() de app.js: va después. -->
+  <script src="tablero.js"></script>
+</body>
+</html>

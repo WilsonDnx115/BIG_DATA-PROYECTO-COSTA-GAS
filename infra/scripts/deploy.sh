@@ -69,32 +69,7 @@ if ! aws s3api head-bucket --bucket "$CODE_BUCKET" 2>/dev/null; then
     BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 fi
 
-echo ">> Empaquetando src/, contracts/ y dependencias (sin datos ni credenciales)"
-rm -rf "$BUILD" && mkdir -p "$BUILD/pkg"
-python -m pip install --quiet --no-compile --target "$BUILD/pkg" openpyxl xlrd pyyaml
-python - <<'PY'
-import pathlib
-import zipfile
-
-build = pathlib.Path(".build")
-with zipfile.ZipFile(build / "costagas_src.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    for f in sorted(pathlib.Path("src").rglob("*.py")):
-        z.write(f, f.as_posix())
-    for f in sorted(pathlib.Path("contracts").glob("*.yaml")):      # los contratos viajan con el código
-        z.write(f, f.as_posix())
-    for f in sorted(pathlib.Path("src").rglob("*.yaml")):
-        z.write(f, f.as_posix())
-    pkg = build / "pkg"
-    for f in sorted(pkg.rglob("*")):
-        if f.is_file() and "__pycache__" not in f.parts and not f.parent.name.endswith(".dist-info"):
-            z.write(f, f.relative_to(pkg).as_posix())
-PY
-aws s3 cp "$BUILD/costagas_src.zip" "s3://${CODE_BUCKET}/_code/costagas_src.zip" --sse AES256 --only-show-errors
-# El script del trabajo de Gold es `gold_job.py` (WR07): un solo script con sus
-# tres modos. `conciliacion.py` sigue viajando dentro del zip porque las
-# evidencias de planes fisicos lo importan, pero ya no es el punto de entrada.
-aws s3 cp src/glue/gold_job.py "s3://${CODE_BUCKET}/_code/glue_gold_job.py" --sse AES256 --only-show-errors
-aws s3 cp src/glue/externos_job.py "s3://${CODE_BUCKET}/_code/glue_externos.py" --sse AES256 --only-show-errors
+CODE_BUCKET="$CODE_BUCKET" BUILD="$BUILD" ./infra/scripts/empaquetar_codigo.sh
 
 echo ">> Desplegando stack ${STACK}"
 REVISAR=()
@@ -108,17 +83,9 @@ if [[ "${1:-}" == "--revisar" ]]; then
   exit 0
 fi
 
-# Si el stack ya existia, actualizar el codigo de las Lambdas
-for f in costagas-bronze-to-silver costagas-ingesta \
-         costagas-extractor-bcrp costagas-extractor-facilito \
-         costagas-extractor-youtube costagas-extractor-gdelt \
-         costagas-extractor-resoluciones \
-         costagas-portal-firmar costagas-portal-estado \
-         costagas-portal-kpis costagas-portal-revision \
-         costagas-validacion-detector; do
-  aws lambda update-function-code --function-name "$f" \
-    --s3-bucket "$CODE_BUCKET" --s3-key _code/costagas_src.zip > /dev/null
-done
+# Si el stack ya existia, las funciones conservan el codigo anterior hasta que se les
+# apunta al zip nuevo. El mismo script que lo subio es el que las actualiza.
+CODE_BUCKET="$CODE_BUCKET" ./infra/scripts/empaquetar_codigo.sh --actualizar-funciones
 
 echo ">> Creando prefijos de las capas (2.1.2)"
 for p in landing/ landing/interno/ landing/externo/ bronze/ silver/ gold/ _manifests/ \
@@ -127,46 +94,7 @@ for p in landing/ landing/interno/ landing/externo/ bronze/ silver/ gold/ _manif
   aws s3api put-object --bucket "$LAGO" --key "$p" --server-side-encryption AES256 > /dev/null
 done
 
-echo ">> Publicando el portal (W22)"
-# Las URL y los identificadores salen de las salidas del stack: el portal no
-# lleva ningún valor fijo en el repositorio y config.js no se versiona.
-salida() { aws cloudformation describe-stacks --stack-name "$STACK" \
-  --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
-
-PORTAL_BUCKET="$(salida BucketPortal)"
-DISTRIBUCION="$(aws cloudfront list-distributions \
-  --query "DistributionList.Items[?Comment=='Portal web costagas (solo HTTPS)'].Id" \
-  --output text 2>/dev/null || true)"
-
-if [[ -d portal ]]; then
-  cat > portal/config.js <<CONFIG
-// Generado por infra/scripts/deploy.sh. No editar ni versionar.
-window.COSTAGAS = {
-  region: "${AWS_REGION}",
-  cognito: {
-    grupoUsuarios: "$(salida CognitoUserPoolId)",
-    cliente: "$(salida CognitoClientId)"
-  },
-  funciones: {
-    firmar: "$(salida UrlPortalFirmar)",
-    estado: "$(salida UrlPortalEstado)",
-    kpis: "$(salida UrlPortalKpis)",
-    revision: "$(salida UrlPortalRevision)"
-  },
-  dominio: "$(salida PortalUrl)"
-};
-CONFIG
-  aws s3 sync portal/ "s3://${PORTAL_BUCKET}/" --delete --sse AES256 --only-show-errors
-  if [[ -n "$DISTRIBUCION" && "$DISTRIBUCION" != "None" ]]; then
-    aws cloudfront create-invalidation --distribution-id "$DISTRIBUCION" \
-      --paths "/*" --query 'Invalidation.Id' --output text > /dev/null
-    echo ">> Portal sincronizado e invalidado en CloudFront"
-  fi
-else
-  # La página es de Bruno (B13). Sin ella, las funciones quedan desplegadas y
-  # el bucket vacío: no se publica un portal inventado.
-  echo ">> Sin carpeta portal/: solo se desplegaron las funciones (B13 pendiente)"
-fi
+STACK="$STACK" ./infra/scripts/publicar_portal.sh
 
 rm -rf "$BUILD"
 echo ">> Listo. LAKE_URI=s3://${LAGO}"

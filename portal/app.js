@@ -211,7 +211,12 @@
 
     function enviar(token) {
       var o = Object.assign({}, opciones || {});
-      o.headers = Object.assign({}, o.headers || {}, { Authorization: "Bearer " + token });
+      // Las dos cabeceras: CloudFront reescribe Authorization con su firma SigV4 al
+      // llamar al origen, asi que el token viaja ademas en la suya (src/portal/__init__.py).
+      o.headers = Object.assign({}, o.headers || {}, {
+        Authorization: "Bearer " + token,
+        "X-Costagas-Token": token
+      });
       o.credentials = "omit";
       o.cache = "no-store";
       return fetch(url, o);

@@ -240,7 +240,12 @@ def test_modelos_complementarios_fallan_si_la_muestra_supera_el_limite():
 
 
 def test_s12_puntua_facturas_deduplicadas(monkeypatch):
-    from pyspark.ml import PipelineModel
+    # Igual que el resto de las pruebas que tocan Spark: sin pyspark se omite,
+    # no se rompe. El flujo `cd` no instala requirements-spark.txt y esta prueba
+    # lo dejo en rojo el 28/11/2026, con el despliegue detenido detras.
+    ml = pytest.importorskip("pyspark.ml",
+                             reason="pyspark no instalado (requirements-spark.txt)")
+    PipelineModel = ml.PipelineModel
     from src.models import mllib, registro
 
     original = object()
