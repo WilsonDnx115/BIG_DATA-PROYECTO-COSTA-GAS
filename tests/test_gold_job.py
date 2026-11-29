@@ -204,6 +204,7 @@ def test_tabla_de_modelado_entrega_una_fila_por_factura(monkeypatch):
     monkeypatch.setattr(gold_job, "resumen_tc", lambda tc: "diagnostico")
     monkeypatch.setattr(modelo_factura, "construir", lambda *a, **k: ("con_repetidas", a, k))
     monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: ("deduplicada", df))
+    monkeypatch.setattr(gold_job, "materializar", lambda df: df)
     r = gold_job.tabla_de_modelado(object(), object(), "2026-11-29")
     assert r[0] == "deduplicada" and r[1][0] == "con_repetidas"
     assert r[1][2] == {"tc": "tc", "unidades": "silver:unidades"}
@@ -333,3 +334,20 @@ def test_dos_corridas_no_duplican_una_alerta(spark_iceberg, compras_wr06, lago):
     assert {f.senal for f in filas} <= {"S2", "S3"}
     assert all(f.probabilidad is None for f in filas)      # la pone el modelo en WR11
     assert all(f.valor_soles is None for f in filas)        # unos kg no son una perdida
+
+
+def test_materializar_guarda_en_cache_y_cuenta_una_vez():
+    llamadas = []
+
+    class Tabla:
+        def cache(self):
+            llamadas.append("cache")
+            return self
+
+        def count(self):
+            llamadas.append("count")
+            return 3
+
+    t = Tabla()
+    assert gold_job.materializar(t) is t
+    assert llamadas == ["cache", "count"]

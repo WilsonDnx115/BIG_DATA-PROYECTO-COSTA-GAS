@@ -22,7 +22,7 @@ from src.glue import unidad_mes as hecho_unidad_mes
 from src.glue import senales_spark
 
 BASE_SILVER = "costagas_silver"
-MODOS = ("evento", "entrenar", "operacion")
+MODOS = ("evento", "entrenar", "operacion", "escala")
 
 TABLA_ALERTA = "fact_alerta"
 LLAVE_ALERTA = ("id_alerta",)
@@ -66,6 +66,8 @@ PENDIENTES = {
     # fact_operacion se mide sobre las tablas de Gold; las entregas del lago op/ las
     # genera la Lambda costagas-entregas-mensuales.
     "operacion": ["entregas mensuales en op/landing/ (W18)"],
+    # Prueba de escalabilidad (Tabla 3.11): MapReduce sobre Silver multiplicado en el clúster.
+    "escala": [],
 }
 
 
@@ -75,6 +77,10 @@ def argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--modo", choices=MODOS, default="evento")
     p.add_argument("--lake_uri", default=config.LAKE_URI)
     p.add_argument("--catalogo", default=iceberg.CATALOGO)
+    p.add_argument("--factores", default="1,10,100,1000",
+                   help="solo --modo escala: factores de réplica separados por coma")
+    p.add_argument("--trabajadores", type=int, default=0,
+                   help="solo --modo escala: NumberOfWorkers de la corrida (0 = contar executors)")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -392,9 +398,22 @@ def tabla_de_modelado(spark, args, fecha_corte: str):
 
     e = entradas_de_senales(spark, args)
     print(f"[modelo_factura] tc: {resumen_tc(e.get('tc'))}")
-    return deduplicar_facturas(modelo_factura.construir(
+    return materializar(deduplicar_facturas(modelo_factura.construir(
         e["compras"], e["tesoreria"], fecha_corte, tc=e.get("tc"),
-        unidades=leer_silver(spark, "unidades")))
+        unidades=leer_silver(spark, "unidades"))))
+
+
+def materializar(df):
+    """Guarda en memoria la tabla de modelado y la calcula una sola vez.
+
+    Son unas mil facturas, pero salen de cruzar Silver, tesorería y el BCRP. La evaluación
+    hacia adelante entrena 13 bosques y hace más de cien `count()`/`take()` sobre ella; sin
+    caché, Spark recalculaba el cruce completo en cada una y `entrenar` agotaba los 15 min
+    (corrida jr_e10ec121…, 29/11/2026).
+    """
+    df = df.cache()
+    print(f"[modelo_factura] {df.count()} facturas materializadas")
+    return df
 
 
 def deduplicar_facturas(facturas):
@@ -805,7 +824,38 @@ def modo_operacion(spark, args) -> dict:
     return resumen
 
 
-DESPACHO = {"evento": modo_evento, "entrenar": modo_entrenar, "operacion": modo_operacion}
+def factores_de(texto: str) -> tuple[int, ...]:
+    """«1,10,100» -> (1, 10, 100); cada factor debe ser un entero positivo."""
+    factores = tuple(int(x) for x in str(texto).split(",") if x.strip())
+    if not factores or any(f < 1 for f in factores):
+        raise ValueError(f"factores de réplica inválidos: {texto!r}")
+    return factores
+
+
+def modo_escala(spark, args) -> dict:
+    """Tabla 3.11: MapReduce SQL y RDD sobre Silver ×factor, con los trabajadores de la corrida."""
+    import datetime as dt  # noqa: PLC0415
+
+    from src.common import lake_io, rutas  # noqa: PLC0415
+    from src.glue import escalabilidad  # noqa: PLC0415
+
+    resumen = _pendiente("escala")
+    r = escalabilidad.medir(spark, leer_silver(spark, "compras_glp"),
+                            leer_silver(spark, "ventas_detalle"), factores_de(args.factores))
+    trabajadores = args.trabajadores or r["executors"] + 1   # executors más el driver, como Glue
+    marca = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
+    destino = rutas.ruta("gold", "_escalabilidad", f"trabajadores={trabajadores}",
+                         f"corrida={marca}.json", lake_uri=args.lake_uri)
+    lake_io.escribir_json({"trabajadores": trabajadores, **r}, destino)
+    for m in r["mediciones"]:
+        print(f"[escala] x{m['factor']}: pares={m['pares_map']} sql={m['segundos_sql']}s "
+              f"rdd={m['segundos_rdd']}s iguales={m['totales_iguales']} etapas={m['etapas_plan']}")
+    resumen["escrito"].append(destino)
+    return resumen
+
+
+DESPACHO = {"evento": modo_evento, "entrenar": modo_entrenar, "operacion": modo_operacion,
+            "escala": modo_escala}
 
 
 def ejecutar(spark, args) -> dict:
