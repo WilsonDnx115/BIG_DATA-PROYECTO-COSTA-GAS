@@ -6,6 +6,7 @@
 #   PROYECTO_SUFIJO   sufijo único del bucket (minúsculas, 3-20 caracteres)
 #   COSTAGAS_CORREOS  de 1 a 4 correos separados por coma, para las alertas de AWS Budgets
 #   AWS_REGION        us-east-2 (ADR 0011)        AWS_PROFILE  costagas
+#   ESTADO_REGLA_GOLD ENABLED (disparo de Gold al actualizar Silver; DISABLED lo apaga)
 #
 # Uso (Git Bash, desde la raíz del repositorio):  ./infra/scripts/deploy.sh
 #      Solo validar, sin crear nada:              ./infra/scripts/deploy.sh --validar
@@ -77,7 +78,8 @@ REVISAR=()
 aws cloudformation deploy --stack-name "$STACK" --template-file "$PLANTILLA" \
   --s3-bucket "$CODE_BUCKET" --s3-prefix _plantillas \
   --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset "${REVISAR[@]}" \
-  --parameter-overrides Sufijo="$SUFIJO" Correo1="$C1" Correo2="$C2" Correo3="$C3" Correo4="$C4"
+  --parameter-overrides Sufijo="$SUFIJO" Correo1="$C1" Correo2="$C2" Correo3="$C3" Correo4="$C4" \
+    EstadoReglaGold="${ESTADO_REGLA_GOLD:-ENABLED}"
 if [[ "${1:-}" == "--revisar" ]]; then
   echo ">> Change set creado y sin ejecutar. Revíselo y vuelva a correr el script sin --revisar."
   exit 0
