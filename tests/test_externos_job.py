@@ -311,3 +311,28 @@ def test_argumentos_acepta_lake_uri_en_mayusculas_como_lo_pasa_el_stack():
     args = ext.argumentos(["--LAKE_URI", "s3://lago-del-stack", "--JOB_NAME", "x"])
     assert args.lake_uri == "s3://lago-del-stack"
     assert ext.argumentos(["--lake_uri", "s3://otro"]).lake_uri == "s3://otro"
+
+
+def test_contar_eventos_rdd_da_los_mismos_totales_que_dataframes(spark):
+    filas = [("20200501", "PE", "14", 3), ("20200502", "PE", "14", 1), ("20200503", "CO", "14", 9),
+             ("20200610", "PE", "05", 2), (None, "PE", "14", 1), ("19200101", "PE", "14", 5)]
+    eventos = spark.createDataFrame(
+        filas, "sqldate string, accion_geo_pais string, event_root_code string, n_articulos int")
+    rdd = dict(ext.contar_eventos_rdd(eventos).take(10))
+    assert rdd == {(2020, 5, "14"): (2, 4.0), (2020, 6, "05"): (1, 2.0)}
+
+
+def test_argumento_medir_mapreduce_por_defecto_no():
+    assert ext.argumentos([]).medir_mapreduce == "no"
+    assert ext.argumentos(["--medir_mapreduce", "si"]).medir_mapreduce == "si"
+
+
+def test_las_columnas_del_conteo_cubren_el_mapa_sql():
+    for columna in ("sqldate", "accion_geo_pais", "event_root_code", "n_articulos", "tono_promedio"):
+        assert columna in ext.SQL_MAPA_GDELT
+        assert columna in ext.COLUMNAS_CONTEO_GDELT
+
+
+def test_el_mapa_de_gdelt_se_limita_al_alcance_del_proyecto():
+    sql = ext.SQL_MAPA_GDELT.format(eventos="e", pais="PE", anio_ini=2016, anio_fin=2024)
+    assert "BETWEEN 2016 AND 2024" in sql

@@ -78,6 +78,7 @@ SQL_MAPA_GDELT = """
       FROM {eventos}
      WHERE sqldate IS NOT NULL AND length(sqldate) = 8
        AND accion_geo_pais = '{pais}'
+       AND CAST(substring(sqldate, 1, 4) AS int) BETWEEN {anio_ini} AND {anio_fin}
 """
 
 SQL_REDUCE_GDELT = """
@@ -97,6 +98,8 @@ def argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--lake_uri", "--LAKE_URI", dest="lake_uri", default=config.LAKE_URI)
     p.add_argument("--catalogo", default=iceberg.CATALOGO)
     p.add_argument("--k", type=int, default=K_TEMAS, help="numero de temas de LDA")
+    p.add_argument("--medir_mapreduce", default="no",
+                   help="si: mide el conteo de GDELT por DataFrames y por RDD (Tabla 3.11)")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -141,7 +144,9 @@ def leer_gdelt(spark, lake_uri: str | None = None):
 def mapear_eventos(spark, eventos, pais: str = PAIS):
     """Map: una fila por evento del pais, con su mes y su codigo."""
     eventos.createOrReplaceTempView("gdelt_eventos_crudos")
-    return spark.sql(SQL_MAPA_GDELT.format(eventos="gdelt_eventos_crudos", pais=pais))
+    # GDELT 2020 trae eventos fechados en 1920 y 2010 (gdelt_2020.md): fuera del alcance.
+    return spark.sql(SQL_MAPA_GDELT.format(eventos="gdelt_eventos_crudos", pais=pais,
+                                           anio_ini=config.ANIO_INI, anio_fin=config.ANIO_FIN))
 
 
 def contar_eventos(spark, eventos, pais: str = PAIS):
@@ -149,6 +154,55 @@ def contar_eventos(spark, eventos, pais: str = PAIS):
     pares = mapear_eventos(spark, eventos, pais)
     pares.createOrReplaceTempView("gdelt_pares")
     return spark.sql(SQL_REDUCE_GDELT.format(pares="gdelt_pares"))
+
+
+COLUMNAS_CONTEO_GDELT = ("sqldate", "accion_geo_pais", "event_root_code", "n_articulos",
+                         "tono_promedio")
+
+
+def contar_eventos_rdd(eventos, pais: str = PAIS):
+    """La misma cuenta que `contar_eventos`, con RDD: cada fila cruza Python en el map y el reduce."""
+    def mapa(r):
+        fecha = r["sqldate"]
+        if fecha is None or len(fecha) != 8 or r["accion_geo_pais"] != pais:
+            return []
+        if not config.ANIO_INI <= int(fecha[:4]) <= config.ANIO_FIN:
+            return []
+        return [((int(fecha[:4]), int(fecha[4:6]), r["event_root_code"]),
+                 (1, float(r["n_articulos"] or 0)))]
+
+    return (eventos.select("sqldate", "accion_geo_pais", "event_root_code", "n_articulos").rdd
+            .flatMap(mapa).reduceByKey(lambda a, b: (a[0] + b[0], a[1] + b[1])))
+
+
+def medir_gdelt(spark, eventos, pais: str = PAIS) -> dict:
+    """Tiempo del conteo de GDELT por DataFrames y por RDD sobre la misma lectura (Tabla 3.11)."""
+    import time  # noqa: PLC0415
+
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    # El count() va primero: llena la caché y es la lectura de los bloques. Pedir antes
+    # eventos.rdd dispararía esa lectura fuera del cronómetro (corrida jr_383a35c0, 29/11/2026).
+    inicio = time.perf_counter()
+    filas = eventos.count()
+    seg_lectura = time.perf_counter() - inicio
+    tareas = eventos.rdd.getNumPartitions()
+
+    inicio = time.perf_counter()
+    conteo = contar_eventos(spark, eventos, pais)
+    conteo.write.format("noop").mode("overwrite").save()
+    seg_df = time.perf_counter() - inicio
+    (total_df,) = conteo.agg(F.sum("n_eventos")).take(1)[0]
+
+    inicio = time.perf_counter()
+    rdd = contar_eventos_rdd(eventos, pais)
+    grupos_rdd = rdd.count()
+    seg_rdd = time.perf_counter() - inicio
+    total_rdd = rdd.map(lambda kv: kv[1][0]).sum()
+    return {"tareas_lectura": tareas, "filas": filas, "segundos_lectura": round(seg_lectura, 2),
+            "segundos_dataframes": round(seg_df, 2), "segundos_rdd": round(seg_rdd, 2),
+            "grupos_rdd": grupos_rdd, "eventos_pais": int(total_df or 0),
+            "totales_iguales": int(total_df or 0) == int(total_rdd or 0)}
 
 
 def escribir_eventos(conteo, lake_uri: str | None = None) -> str:
@@ -422,7 +476,15 @@ def ejecutar(spark, args, extractor=None) -> dict:
 
     conteo = None
     try:
-        conteo = contar_eventos(spark, leer_gdelt(spark, args.lake_uri))
+        eventos = leer_gdelt(spark, args.lake_uri)
+        if str(getattr(args, "medir_mapreduce", "no")).lower() in ("si", "true", "1"):
+            # Solo las columnas del conteo, en caché: el primer count() mide la lectura de los
+            # bloques y las dos vías se comparan sobre el mismo dato en memoria.
+            eventos = eventos.select(*COLUMNAS_CONTEO_GDELT).cache()
+            medida = medir_gdelt(spark, eventos)
+            print(f"[externos] gdelt mapreduce: {medida}")
+            resumen["medicion_gdelt"] = medida
+        conteo = contar_eventos(spark, eventos)
         resumen["escrito"].append(escribir_eventos(conteo, args.lake_uri))
     except Exception as e:                          # noqa: BLE001
         print(f"[externos] sin eventos de GDELT: {type(e).__name__}: {e}")
