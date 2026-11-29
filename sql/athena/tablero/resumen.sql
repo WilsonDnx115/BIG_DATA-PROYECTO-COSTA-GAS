@@ -155,10 +155,12 @@ kpi AS (
 -- pedía una columna `dimension` que nunca existió y fallaba con COLUMN_NOT_FOUND
 -- (docs/evidencias/consultas_tablero_medidas.md).
 --
--- `meta` queda en NULL a propósito: la tabla no guarda el umbral de cada dimensión, solo qué
--- metas se incumplieron. Inventar aquí el valor de config.py sería publicar una cifra sin
--- fuente en el dato. `cumple` sí se puede decir: es que la dimensión no esté en
--- `metas_incumplidas`.
+-- `meta` es la de la Tabla 3.7 para las cuatro dimensiones que tienen una (src/common/config.py:
+-- META_PLACA_VALIDA 0.98, META_KG_EN_RANGO 0.99, META_SCOP_COMPRAS 0.95; la prueba
+-- test_metas_del_tablero_son_las_de_config las compara). Las demás dimensiones no tienen meta en el
+-- contrato y quedan en NULL («sin meta»). `cumple` es valor >= meta en esas cuatro. Antes se
+-- buscaba el nombre de la dimensión en `metas_incumplidas`, que guarda nombres de meta
+-- (META_PLACA_VALIDA), así que nunca coincidía y todo salía «cumple» (29/11/2026).
 ultimo_control AS (
     SELECT tabla, generado_utc, metas_incumplidas,
            completitud, unicidad, placa_valida, kg_con_placa_valida, kg_positivo,
@@ -204,8 +206,17 @@ calidad AS (
            tabla,
            dimension,
            CAST(valor AS double) AS valor,
-           CAST(NULL AS double)  AS meta,
-           NOT contains(COALESCE(metas_incumplidas, ARRAY[]), dimension) AS cumple,
+           CAST(CASE dimension
+                     WHEN 'placa_valida'        THEN 0.98
+                     WHEN 'kg_con_placa_valida' THEN 0.98
+                     WHEN 'kg_positivo'         THEN 0.99
+                     WHEN 'scop_presente'       THEN 0.95
+                END AS double)  AS meta,
+           CASE WHEN dimension IN ('placa_valida', 'kg_con_placa_valida', 'kg_positivo', 'scop_presente')
+                THEN valor >= CASE dimension WHEN 'kg_positivo' THEN 0.99
+                                             WHEN 'scop_presente' THEN 0.95
+                                             ELSE 0.98 END
+           END AS cumple,
            CAST(generado_utc AS varchar) AS fecha_control
       FROM calidad_larga
 )

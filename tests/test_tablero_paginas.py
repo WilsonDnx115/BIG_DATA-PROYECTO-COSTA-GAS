@@ -173,3 +173,15 @@ def test_las_demas_paginas_si_pueden_mostrar_el_puntaje():
                                               sin_comentarios(consultas(pagina("03_bandeja"))[0]))}
 
     assert palabras & set(OPINION_DEL_MODELO)
+
+
+def test_metas_del_tablero_son_las_de_config():
+    """La columna Meta de la calidad repite la Tabla 3.7: si config.py cambia, el SQL tiene que cambiar."""
+    from src.common import config
+
+    sql = (DIR_SQL / "resumen.sql").read_text(encoding="utf-8")
+    for dimension, meta in (("placa_valida", config.META_PLACA_VALIDA),
+                            ("kg_con_placa_valida", config.META_PLACA_VALIDA),
+                            ("kg_positivo", config.META_KG_EN_RANGO),
+                            ("scop_presente", config.META_SCOP_COMPRAS)):
+        assert re.search(rf"WHEN '{dimension}'\s+THEN {meta}", sql), dimension
