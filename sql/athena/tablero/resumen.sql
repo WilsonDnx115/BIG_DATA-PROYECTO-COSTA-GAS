@@ -71,9 +71,11 @@ k1 AS (
      WHERE anio BETWEEN ${anio} - 1 AND ${anio}
        AND anio * 12 + mes BETWEEN ${anio} * 12 + ${mes} - 11 AND ${anio} * 12 + ${mes}
        AND ('__all' IN (${producto:sqlstring}) OR producto IN (${producto:sqlstring}))
-       -- Solo meses con compras y ventas medidas: un mes sin ventas no es 100 % de diferencia
-       AND mes_completo
      GROUP BY anio, mes
+    -- Solo meses con compras y ventas medidas a nivel de planta: sin ventas, todo lo comprado
+    -- saldria como 100 % de diferencia (29/11/2026). Se evalua por mes y no por fila, porque las
+    -- compras de may-2020 estan cargadas solo como GLP-G.
+    HAVING SUM(kg_comprados) > 0 AND SUM(kg_vendidos) > 0
 ),
 k2 AS (
     SELECT anio, mes, SUM(valor_diferencia_soles) AS valor_diferencia_soles
