@@ -49,12 +49,24 @@ def respuesta(estado: int, cuerpo: dict, origen: str | None = None) -> dict:
             "body": json.dumps(cuerpo, ensure_ascii=False, default=str)}
 
 
+CABECERA_TOKEN = "x-costagas-token"
+
+
 def token_del_evento(event: dict) -> str:
-    """El token va en Authorization: Bearer <token>, nunca en el cuerpo ni en la URL."""
+    """El token va en una cabecera, nunca en el cuerpo ni en la URL.
+
+    Se aceptan dos: `x-costagas-token` y `Authorization: Bearer`. La primera existe porque
+    CloudFront firma cada peticion al origen con SigV4 y **reescribe `Authorization`** con su
+    propia firma: el token de Cognito no sobrevive a ese salto. La segunda se mantiene para
+    quien llame a la funcion directamente, como las pruebas.
+    """
     cabeceras = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    propio = (cabeceras.get(CABECERA_TOKEN) or "").strip()
+    if propio:
+        return propio
     bruto = cabeceras.get("authorization", "")
     if not bruto.lower().startswith("bearer "):
-        raise TokenInvalido("falta la cabecera Authorization: Bearer")
+        raise TokenInvalido(f"falta la cabecera {CABECERA_TOKEN} o Authorization: Bearer")
     return bruto.split(" ", 1)[1].strip()
 
 

@@ -542,7 +542,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 - [ ] **W20**
 - [ ] **W21**
-- [ ] **W22**
+- [ ] **W22** · portal y tablero — dos paginas: `portal/index.html` carga datos y ve el estado por capa, `portal/tablero.html` muestra los nueve paneles con filtros de anio, mes y rol y refresco automatico, leyendo Gold por la funcion `kpis` (lista cerrada de vistas). Las funciones pasan a servirse por CloudFront con OAC ([ADR 0032](docs/adr/0032-funciones-del-portal-por-cloudfront-con-oac.md)), que es la correccion propuesta al 403 medido en [portal_403_url_de_funcion.md](docs/evidencias/portal_403_url_de_funcion.md). **Falta desplegar y medirlo**: probado en local con respuestas simuladas ([tablero_web_prueba_local.md](docs/evidencias/tablero_web_prueba_local.md)), no en AWS.
 - [ ] **W23** · despliegue continuo con OIDC y aprobacion
 
 *Anghelo · calidad y documentación*

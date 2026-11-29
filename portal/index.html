@@ -14,7 +14,7 @@
   <header class="cabecera">
     <div class="cabecera__marca">
       <span class="cabecera__titulo">Portal Costa Gas</span>
-      <span class="cabecera__sub">Planta Trujillo · control de pérdidas de GLP</span>
+      <span class="cabecera__sub">Planta Trujillo · carga de datos y estado del pipeline</span>
     </div>
     <div class="cabecera__usuario" id="usuario" hidden>
       <span id="usuario-nombre"></span>
@@ -27,6 +27,7 @@
     <a href="#estado">Estado por capa</a>
     <a href="#kpis">Resumen de KPI</a>
     <a href="#revision">Revisión</a>
+    <a href="tablero.html">Tablero</a>
   </nav>
 
   <p class="aviso" id="aviso" role="status" aria-live="polite" hidden></p>
@@ -55,7 +56,8 @@
     <!-- 2. Subir entrega (B12): URL prefirmada de la función firmar y PUT del archivo. -->
     <section class="tarjeta" id="subir" aria-labelledby="titulo-subir" hidden>
       <h2 id="titulo-subir">Subir entrega</h2>
-      <p class="ayuda">El archivo llega a <code>landing/</code> y el pipeline lo lleva a Bronze, Silver y Gold.</p>
+      <p class="ayuda">El archivo llega a <code>landing/</code> y el pipeline lo lleva a Bronze, Silver y Gold.
+        Cuando Gold se publica, el <a href="tablero.html">tablero</a> lo muestra en su siguiente refresco.</p>
       <form id="form-subir" novalidate>
         <label for="campo-archivo">Archivo de la entrega</label>
         <input id="campo-archivo" name="archivo" type="file" required>
@@ -80,7 +82,9 @@
     <section class="tarjeta" id="kpis" aria-labelledby="titulo-kpis" hidden>
       <h2 id="titulo-kpis">Resumen de KPI</h2>
       <div class="kpis" id="lista-kpis"></div>
-      <p class="ayuda">Un KPI sin dato se muestra como «sin dato», nunca como cero.</p>
+      <p class="ayuda">Un KPI sin dato se muestra como «sin dato», nunca como cero.
+        El detalle por mes, rol y producto, con sus gráficos y filtros, está en el
+        <a href="tablero.html">tablero</a>.</p>
     </section>
 
     <!-- 5. Revisión (B13): formulario de la validación documental ciega, abierto desde #revision/<id>. -->

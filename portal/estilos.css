@@ -207,3 +207,107 @@ progress { width: 100%; height: 12px; margin-top: 12px; accent-color: var(--prim
   form { max-width: none; }
   .cabecera__usuario { width: 100%; justify-content: space-between; }
 }
+
+/* --- Tablero (tablero.html) ----------------------------------------------------------
+   Cinco colores de serie, legibles en claro y en oscuro, distinguibles también por su
+   posición en la leyenda: el color nunca es el único portador del dato. */
+:root {
+  --serie-1: #0b5cad;
+  --serie-2: #a8560b;
+  --serie-3: #1e7d3a;
+  --serie-4: #7b3fa0;
+  --serie-5: #8a6d00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --serie-1: #6ba9f2;
+    --serie-2: #e79a4e;
+    --serie-3: #62c882;
+    --serie-4: #bd90e0;
+    --serie-5: #d7bb45;
+  }
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro { display: flex; flex-direction: column; gap: 4px; }
+.filtro label { color: var(--texto-suave); font-size: 0.875rem; }
+.filtro select { min-width: 8rem; }
+
+.paneles {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+.panel {
+  padding: 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+
+.panel__titulo { margin: 0; font-size: 1rem; }
+.panel__valor { margin: 4px 0 8px; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.panel__grafico { color: var(--texto-suave); font-size: 0.875rem; }
+.panel__nota { margin: 8px 0 0; }
+
+.grafico { width: 100%; height: 200px; overflow: visible; }
+.grafico__eje { stroke: var(--borde); stroke-width: 1; }
+.grafico__nota { fill: var(--texto-suave); font-size: 10px; }
+.grafico__linea { fill: none; stroke-width: 2; stroke-linejoin: round; }
+
+.grafico__serie--1 { stroke: var(--serie-1); }
+.grafico__serie--2 { stroke: var(--serie-2); }
+.grafico__serie--3 { stroke: var(--serie-3); }
+.grafico__serie--4 { stroke: var(--serie-4); }
+.grafico__serie--5 { stroke: var(--serie-5); }
+
+.grafico__punto.grafico__serie--1, .grafico__barra.grafico__serie--1 { fill: var(--serie-1); }
+.grafico__punto.grafico__serie--2, .grafico__barra.grafico__serie--2 { fill: var(--serie-2); }
+.grafico__punto.grafico__serie--3, .grafico__barra.grafico__serie--3 { fill: var(--serie-3); }
+.grafico__punto.grafico__serie--4, .grafico__barra.grafico__serie--4 { fill: var(--serie-4); }
+.grafico__punto.grafico__serie--5, .grafico__barra.grafico__serie--5 { fill: var(--serie-5); }
+.grafico__barra { stroke: none; }
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.leyenda__item { display: flex; align-items: center; gap: 6px; color: var(--texto-suave); }
+.leyenda__item::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--borde);
+}
+
+.leyenda__item--1::before { background: var(--serie-1); }
+.leyenda__item--2::before { background: var(--serie-2); }
+.leyenda__item--3::before { background: var(--serie-3); }
+.leyenda__item--4::before { background: var(--serie-4); }
+.leyenda__item--5::before { background: var(--serie-5); }
+
+.tabla-envoltura { overflow-x: auto; }
+
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.tabla th, .tabla td { padding: 6px 8px; border-bottom: 1px solid var(--borde); text-align: left; }
+.tabla th { color: var(--texto-suave); font-weight: 600; white-space: nowrap; }
+
+/* El semáforo no usa el color de la posición: rojo es rojo. */
+.grafico__barra--rojo { fill: var(--rojo); }
+.grafico__barra--ambar { fill: var(--ambar); }
+.grafico__barra--verde { fill: var(--verde); }
