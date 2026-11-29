@@ -121,7 +121,8 @@ puede cerrar con esta entrega, y eso se escribe como resultado.
 | 5 | MFA | US$ 0.00 | la revisión de seguridad |
 | 6 | ventas de planta 2022-2023 | US$ 0.00 | los KPI 1 y 2 del informe |
 
-El gasto medido del proyecto va en **US$ 0.604** de US$ 1 al 29/11/2026
+**El gasto medido del proyecto supero el tope**: US$ 1.222 de US$ 1 al 29/11/2026
+([costo_tope_superado.md](../evidencias/costo_tope_superado.md))
 (`docs/evidencias/costos.md`, más la corrida de `operacion` en
 [gold_operacion_corrida.md](../evidencias/gold_operacion_corrida.md)). Ninguna de estas
 **seis** cosas lo mueve.

@@ -78,6 +78,16 @@
       </ol>
     </section>
 
+    <!-- 3b. Modelo S12 (W13): lo que midió el último `--modo entrenar`, leído de su propia
+         corrida en gold/_modelos/s12/. Que un modelo se entrene no significa que se use: si no
+         supera a la regla S2+S6 no se promueve, y la tarjeta tiene que decirlo. -->
+    <section class="tarjeta" id="modelo" aria-labelledby="titulo-modelo" hidden>
+      <h2 id="titulo-modelo">Modelo S12 del último entrenamiento</h2>
+      <p class="ayuda" id="modelo-estado" aria-live="polite">—</p>
+      <div class="kpis" id="lista-modelo"></div>
+      <p class="ayuda" id="modelo-nota"></p>
+    </section>
+
     <!-- 4. Resumen de KPI (B13): los 5 KPI desde la función kpis. -->
     <section class="tarjeta" id="kpis" aria-labelledby="titulo-kpis" hidden>
       <h2 id="titulo-kpis">Resumen de KPI</h2>

@@ -414,3 +414,98 @@ def test_una_causa_invalida_por_la_funcion_da_400(cognito):
 
     assert r["statusCode"] == 400
     assert "causa no valida" in cuerpo_de(r)["error"]
+
+
+# --- modelo S12 del ultimo entrenamiento (W13) --------------------------------------------
+
+def _corrida(fecha: str, evaluacion: dict, metricas: dict | None = None) -> Path:
+    """Escribe una corrida de entrenamiento como la deja `--modo entrenar`."""
+    carpeta = Path(rutas.ruta("gold", "_modelos", "s12", f"corrida={fecha}"))
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "evaluacion.json").write_text(json.dumps(evaluacion), encoding="utf-8")
+    (carpeta / "metricas.json").write_text(
+        json.dumps({"metricas": metricas or {"n_entrenamiento": 523, "n_validacion": 98}}),
+        encoding="utf-8")
+    return carpeta
+
+
+EVALUACION = {
+    "estado": "evaluado",
+    "usa_regla": True,
+    "motivo_usa_regla": "RF no supera la precision de S2+S6",
+    "ventana_hacia_adelante": {"inicio": "2022-08", "fin": "2023-07"},
+    "matriz_acumulada": {"tp": 20, "fp": 61, "fn": 43, "tn": 223,
+                         "precision": 0.2469, "recall": 0.3175, "meses_evaluados": 12},
+    "comparacion_s2_s6": {"modelo_supera_a_la_regla": False},
+    "pr_auc_mllib_ponderada": 0.3136,
+}
+
+
+def test_el_modelo_sin_entrenamiento_lo_dice_en_vez_de_inventar(lago):
+    assert estado.modelo_s12()["estado"] == "sin_entrenamiento"
+
+
+def test_el_modelo_devuelve_lo_que_midio_la_evaluacion_hacia_adelante(lago):
+    """Las cifras son las de `matriz_acumulada`, no las del entrenamiento: esas miden sobre lo
+    que el modelo ya vio y siempre salen mejores de lo que son."""
+    _corrida("2026-11-29", EVALUACION)
+
+    m = estado.modelo_s12()
+
+    assert m["corrida"] == "2026-11-29"
+    assert m["precision"] == 0.2469
+    assert m["recall"] == 0.3175
+    assert m["meses_evaluados"] == 12
+    assert (m["tp"], m["fp"]) == (20, 61)
+    assert m["n_entrenamiento"] == 523
+
+
+def test_un_modelo_sin_vigente_json_no_sale_como_promovido(lago):
+    """Que se entrene no significa que se use: sin `vigente.json` el detector sigue con la
+    regla S2+S6, y el portal no puede mostrar sus metricas como si estuvieran en produccion."""
+    _corrida("2026-11-29", EVALUACION)
+
+    m = estado.modelo_s12()
+
+    assert m["promovido"] is False
+    assert m["usa_regla"] is True
+    assert m["supera_a_la_regla"] is False
+    assert "S2+S6" in m["motivo_usa_regla"]
+
+
+def test_un_modelo_con_vigente_json_sale_como_promovido(lago):
+    _corrida("2026-11-29", EVALUACION)
+    Path(rutas.ruta("gold", "_modelos", "s12", "vigente.json")).write_text(
+        json.dumps({"version": "s12-2026-11-29"}), encoding="utf-8")
+
+    assert estado.modelo_s12()["promovido"] is True
+
+
+def test_se_toma_la_corrida_mas_reciente(lago):
+    _corrida("2026-11-01", {"estado": "evaluado", "matriz_acumulada": {"precision": 0.1}})
+    _corrida("2026-11-29", EVALUACION)
+
+    assert estado.modelo_s12()["corrida"] == "2026-11-29"
+
+
+def test_un_nan_no_viaja_al_portal_como_numero(lago):
+    """`precision_promedio` sale `NaN` cuando un mes no tiene positivos. `json.dumps` lo
+    escribiria como `NaN`, que no es JSON valido y rompe el `fetch` del navegador."""
+    rota = dict(EVALUACION, matriz_acumulada={"precision": float("nan"), "recall": 0.5})
+    _corrida("2026-11-29", rota)
+
+    m = estado.modelo_s12()
+
+    assert m["precision"] is None
+    assert json.dumps(m)              # serializa sin NaN
+
+
+def test_una_corrida_sin_evaluacion_no_tumba_el_estado(lago):
+    carpeta = Path(rutas.ruta("gold", "_modelos", "s12", "corrida=2026-11-29"))
+    (carpeta / "modelo" / "stages").mkdir(parents=True, exist_ok=True)
+    (carpeta / "modelo" / "stages" / "part-00000").write_bytes(b"spark")
+
+    m = estado.modelo_s12()
+
+    assert m["estado"] == "sin_evaluacion"
+    assert m["precision"] is None

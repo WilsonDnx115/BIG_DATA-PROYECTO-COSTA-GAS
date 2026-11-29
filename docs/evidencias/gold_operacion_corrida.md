@@ -60,3 +60,35 @@ aws glue start-job-run --job-name costagas-gold-conciliacion \
 
 Esta corrida suma a las 16 que lleva [costos.md](costos.md): **17 corridas, 5 697 DPUSeconds y
 US$ 0.603967** de Glue. El tope del proyecto es US$ 1.
+
+
+---
+
+# Segunda corrida: 29/11/2026, tras el reemplazo de S12
+
+La primera corrida calculo el tramo de facturas con las **1 796 alertas S12 historicas**. Tras
+canonizar el proveedor y reemplazarlas, quedan **99**
+([s12_alertas_duplicadas.md](s12_alertas_duplicadas.md)), asi que ese tramo habia quedado
+obsoleto y se volvio a correr.
+
+| Dato | Primera | **Segunda** |
+|---|---|---|
+| JobRunId | `jr_8811b1a4…` | `jr_0defa5b9aa271da16ad18b17e19bf879343f276c712cf2b9b93225eda0295a67` |
+| Estado | SUCCEEDED | **SUCCEEDED** |
+| Clase | FLEX | FLEX |
+| DPUSeconds | 364 | **346** |
+| Costo | US$ 0.029322 | **US$ 0.027872** |
+
+`fact_operacion` quedo con **172 filas** repartidas asi:
+
+| Tramo | Filas | Con valor |
+|---|---:|---:|
+| `facturas` | 108 | 108 |
+| `unidades` | 56 | 56 |
+| `clientes` | 8 | 8 |
+
+Ninguna fila sin medida. Las ventanas de cada tramo siguen siendo distintas por la misma razon
+de cobertura que la primera corrida: no hay una ventana comun a los tres.
+
+**Este tramo de facturas ya no depende de las alertas historicas.** Si vuelve a cambiar el
+conjunto S12, hay que repetirlo otra vez.

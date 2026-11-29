@@ -5,7 +5,9 @@ consola de AWS:
 
 * cuantas entradas de manifiesto hay por fecha de carga (`_manifests/`), que es
   el recuento de archivos que de verdad entraron a Bronze;
-* el ultimo control de calidad por tabla (`silver/_control/`), con su fecha.
+* el ultimo control de calidad por tabla (`silver/_control/`), con su fecha;
+* el resultado del ultimo entrenamiento de S12 (`gold/_modelos/s12/`), para que
+  el portal muestre lo que midio esa corrida y no un conteo de filas.
 
 No lee Bronze ni los archivos crudos: solo manifiestos y control de calidad, que
 no llevan datos personales. Los conteos salen de listar claves, asi que la
@@ -23,6 +25,8 @@ from src.portal import manejar
 
 PREFIJO_MANIFIESTOS = "_manifests/"
 PREFIJO_CONTROL = "silver/_control/"
+PREFIJO_MODELOS = "gold/_modelos/s12/"
+VIGENTE = "vigente.json"
 MAXIMO_CLAVES = 10_000
 
 
@@ -83,11 +87,80 @@ def calidad_por_tabla(cliente=None) -> dict[str, dict]:
     return salida
 
 
+def _leer_json(clave: str, cliente=None) -> dict | None:
+    """Un JSON del lago, o None si no esta. No lanza: el portal no se cae por esto."""
+    try:
+        if rutas.es_s3():
+            import boto3  # noqa: PLC0415
+
+            s3 = cliente or boto3.client("s3")
+            crudo = s3.get_object(Bucket=_bucket(), Key=clave)["Body"].read()
+        else:
+            crudo = (Path(rutas.base()) / clave).read_bytes()
+        return json.loads(crudo.decode("utf-8"))
+    except Exception as e:                      # noqa: BLE001
+        print(f"[portal] no se pudo leer {clave}: {type(e).__name__}")
+        return None
+
+
+def _numero(valor):
+    """Descarta NaN e infinitos: en JSON no son validos y el panel los pintaria mal."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+    return valor if float(valor) == float(valor) and abs(float(valor)) != float("inf") else None
+
+
+def modelo_s12(cliente=None) -> dict:
+    """Lo que dejo el ultimo `--modo entrenar`, leido de su propia corrida.
+
+    Devuelve siempre las mismas claves. `promovido` dice si ese modelo quedo
+    vigente: **que se entrene no significa que se use**. Cuando el RF no supera a
+    la regla S2+S6, `gold/_modelos/s12/vigente.json` no se escribe y el detector
+    sigue con la regla; el portal tiene que decir eso, no el numero del modelo
+    descartado como si estuviera en produccion.
+    """
+    corridas = sorted({k[len(PREFIJO_MODELOS):].split("/", 1)[0]
+                       for k in claves(PREFIJO_MODELOS, cliente)
+                       if k[len(PREFIJO_MODELOS):].startswith("corrida=")})
+    if not corridas:
+        return {"estado": "sin_entrenamiento",
+                "motivo": "no hay ninguna corrida en gold/_modelos/s12/"}
+
+    ultima = corridas[-1]
+    base = f"{PREFIJO_MODELOS}{ultima}/"
+    metricas = (_leer_json(base + "metricas.json", cliente) or {}).get("metricas", {})
+    evaluacion = _leer_json(base + "evaluacion.json", cliente) or {}
+    acumulada = evaluacion.get("matriz_acumulada") or {}
+    vigente = _leer_json(PREFIJO_MODELOS + VIGENTE, cliente)
+
+    return {
+        "estado": evaluacion.get("estado", "sin_evaluacion"),
+        "corrida": ultima.replace("corrida=", ""),
+        "promovido": vigente is not None,
+        "usa_regla": evaluacion.get("usa_regla"),
+        "motivo_usa_regla": evaluacion.get("motivo_usa_regla"),
+        "ventana": evaluacion.get("ventana_hacia_adelante"),
+        "meses_evaluados": acumulada.get("meses_evaluados"),
+        # De la evaluacion hacia adelante, que es la que vale: la del
+        # entrenamiento mide sobre lo que el modelo ya vio.
+        "precision": _numero(acumulada.get("precision")),
+        "recall": _numero(acumulada.get("recall")),
+        "tp": acumulada.get("tp"), "fp": acumulada.get("fp"),
+        "fn": acumulada.get("fn"), "tn": acumulada.get("tn"),
+        "pr_auc": _numero(evaluacion.get("pr_auc_mllib_ponderada")),
+        "supera_a_la_regla": (evaluacion.get("comparacion_s2_s6") or {})
+                             .get("modelo_supera_a_la_regla"),
+        "n_entrenamiento": metricas.get("n_entrenamiento"),
+        "n_validacion": metricas.get("n_validacion"),
+    }
+
+
 def accion(cuerpo: dict, claims: dict) -> dict:  # noqa: ARG001
     cargas = cargas_por_fecha()
     return {"cargas_por_fecha": cargas,
             "archivos_en_manifiesto": sum(cargas.values()),
-            "calidad_silver": calidad_por_tabla()}
+            "calidad_silver": calidad_por_tabla(),
+            "modelo_s12": modelo_s12()}
 
 
 def lambda_handler(event: dict, context=None) -> dict:  # noqa: ARG001
