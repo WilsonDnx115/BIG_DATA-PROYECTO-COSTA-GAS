@@ -1536,6 +1536,17 @@
                         "index": 1
                       }
                     }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "sin meta",
+                        "color": "text",
+                        "index": 2
+                      }
+                    }
                   }
                 ]
               },
