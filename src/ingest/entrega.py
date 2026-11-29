@@ -22,17 +22,10 @@ import re
 import unicodedata
 from pathlib import Path
 
-import yaml
-
-from src.common import config, rutas
+from src.common import rutas
+from src.common.archivos import MAPA, reglas as _reglas  # noqa: F401  (una sola definicion)
 from src.ingest.internos import subir
 from src.ingest.manifest import Manifiesto, sha256
-
-MAPA = config.RAIZ_REPO / "contracts" / "_archivos.yaml"
-
-
-def _reglas() -> dict:
-    return yaml.safe_load(MAPA.read_text(encoding="utf-8"))
 
 
 def codigo(nombre: str) -> str:
