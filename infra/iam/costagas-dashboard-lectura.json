@@ -5,8 +5,7 @@
       "Sid": "ListarSoloSusPrefijos",
       "Effect": "Allow",
       "Action": [
-        "s3:ListBucket",
-        "s3:GetBucketLocation"
+        "s3:ListBucket"
       ],
       "Resource": "arn:aws:s3:::costagas-trujillo-lake-*",
       "Condition": {
@@ -17,6 +16,14 @@
           ]
         }
       }
+    },
+    {
+      "Sid": "UbicarElBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "arn:aws:s3:::costagas-trujillo-lake-*"
     },
     {
       "Sid": "LeerCapasPermitidas",
