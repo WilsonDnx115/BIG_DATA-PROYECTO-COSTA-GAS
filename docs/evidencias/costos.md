@@ -10,6 +10,31 @@ FLEX.
 
 Fórmula: `DPUSeconds × tarifa por DPU-hora / 3 600`.
 
+## Reconciliación posterior del metadato de Glue · 2026-11-29
+
+Consulta de solo lectura con `aws glue get-job-runs --job-name costagas-gold-conciliacion
+--max-results 50`, en `us-east-2`. AWS devolvió 27 corridas, desde el 28/11 03:27 hasta el
+29/11 01:47 (hora de Lima). La tabla y el acumulado P1–P5 de arriba conservan el corte anterior
+de 16 corridas; este corte posterior lo actualiza para seguimiento, sin reescribir su historial.
+
+| Clase | Corridas | DPUSeconds | Tarifa (US$/DPU-h) | Costo estimado (US$) |
+|---|---:|---:|---:|---:|
+| FLEX | 15 | 5 796 | 0.29 | 0.466900 |
+| STANDARD | 12 | 5 355 | 0.44 | 0.654500 |
+| **Total del job observado** | **27** | **11 151** | — | **1.121400** |
+
+El cálculo usa `DPUSeconds × tarifa / 3 600`, con las tarifas documentadas arriba. Es una
+estimación del consumo de este job basada en metadatos de Glue, no una línea de facturación ni el
+costo total de la cuenta; no se consultó Cost Explorer. La estimación del job supera por sí sola
+el tope de US$ 1 del proyecto, así que el gasto real y el alcance de ese tope deben reconciliarse
+antes de aprobar más corridas.
+
+Estados devueltos por modo: `evento`, 8 SUCCEEDED y 1 FAILED; `entrenar`, 1 SUCCEEDED, 5 FAILED,
+1 STOPPED y 1 TIMEOUT; `operacion`, 1 SUCCEEDED; y 9 corridas antiguas sin `--modo`, 2 SUCCEEDED
+y 7 FAILED. No se lanzó ninguna corrida durante esta consulta. El conteo no implica que deban
+repetirse los modos exitosos; los fallos y el timeout requieren revisar sus causas antes de un
+nuevo intento.
+
 | Fecha/hora (Lima) | Run ID | Modo | Clase | Estado | DPUSeconds | Tarifa (US$/DPU-h) | Costo (US$) |
 |---|---|---|---|---|---:|---:|---:|
 | 2026-11-28 04:37:26 | `jr_e9c9016e33f8f0cb72366974ab536289e1a6f230ce0de914b5efe5a72bd8ecf6` | evento | STANDARD | SUCCEEDED | 403 | 0.44 | 0.049256 |
