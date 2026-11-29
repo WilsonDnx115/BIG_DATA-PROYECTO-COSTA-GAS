@@ -227,6 +227,52 @@ def test_gdelt_no_deja_el_zip_en_el_lago(externo, monkeypatch):
     assert list(externo.rglob("*.csv.gz"))
 
 
+def test_gdelt_filtra_un_mes_por_el_nombre_del_archivo():
+    urls = ["http://x/20200430234500.export.CSV.zip", "http://x/20200501000000.export.CSV.zip",
+            "http://x/20200531234500.export.CSV.zip", "http://x/20200601000000.export.CSV.zip"]
+
+    assert gdelt.urls_del_mes(urls, 2020, 5) == urls[1:3]
+
+
+def test_gdelt_con_hilos_conserva_el_orden_y_nombra_el_mes(externo, monkeypatch):
+    lista = "".join(f"1 a http://data.gdeltproject.org/gdeltv2/202005{d:02d}000000.export.CSV.zip\n"
+                    for d in range(1, 7))
+    _responder(monkeypatch, lambda url, params: lista.encode() if "masterfile" in url
+               else _zip_con(url.rsplit("/", 1)[-1][:8].encode() + b"\n"))
+
+    escritas = gdelt.cargar_anio(2020, mes=5, hilos=4)
+
+    assert len(escritas) == 1 and Path(escritas[0]).name == "export-05-0001.csv.gz"
+    filas = gzip.decompress(Path(escritas[0]).read_bytes()).decode().split()
+    assert filas == [f"202005{d:02d}" for d in range(1, 7)]
+
+
+def test_gdelt_en_modo_medir_no_escribe_nada(externo, monkeypatch, capsys):
+    _responder(monkeypatch, lambda url, params: LISTA.encode() if "masterfile" in url
+               else _zip_con(b"x;y;z\n"))
+
+    assert gdelt.cargar_anio(2020, medir=True) == []
+    assert not list(externo.rglob("*.csv.gz"))
+    assert "2/2 archivos" in capsys.readouterr().out
+
+
+def test_gdelt_salta_y_cuenta_los_archivos_que_ya_no_existen(externo, monkeypatch):
+    from urllib.error import HTTPError
+
+    def responder(url, params):
+        if "masterfile" in url:
+            return LISTA.encode()
+        if url.endswith("20200515001500.export.CSV.zip"):
+            raise HTTPError(url, 404, "Not Found", None, None)
+        return _zip_con(b"fila\n")
+    _responder(monkeypatch, responder)
+
+    escritas = gdelt.cargar_anio(2020, hilos=2)
+
+    assert len(escritas) == 1
+    assert gdelt.AUSENTES == ["http://data.gdeltproject.org/gdeltv2/20200515001500.export.CSV.zip"]
+
+
 def test_gdelt_rechaza_un_zip_con_varios_archivos():
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:

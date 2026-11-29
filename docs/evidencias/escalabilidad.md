@@ -74,12 +74,24 @@ Lectura:
 - El 1× de esta prueba es Silver de compras y ventas detalle, no los 114 MB de la entrega
   completa que nombra la Tabla 3.11.
 
+## 2b. GDELT 2020 real: Lambda frente a Glue (29/11/2026)
+
+Detalle y procedencia en [gdelt_2020.md](gdelt_2020.md). GDELT 2020: 32 551 archivos de 15
+minutos, 3.08 GB comprimidos y 18.4 GB sin comprimir, 45 196 684 filas.
+
+| Motor | Resultado | Costo (US$) |
+|---|---|---:|
+| Lambda, una sola función (2 048 MB) | tiempo agotado a los 900 s con 5 000 de 32 551 archivos (15.4 %, 3.2 GB sin comprimir); usó 376 MB | 0.00 (capa gratuita) |
+| Lambda, una función por mes (12 en paralelo, 16 hilos) | los 12 meses en 36.7 a 77.7 s cada uno; 145 bloques gzip de ≈ 128 MB | 0.00 (capa gratuita) |
+| Spark en Glue, 5 trabajadores: lectura | 96.7 s para 3.04 GB en gzip, 28 tareas | 0.072178 la corrida |
+| Spark en Glue, 5 trabajadores: MapReduce con DataFrames | 4.03 s sobre la caché; 52 597 eventos de Perú | incluido |
+| Spark en Glue, 5 trabajadores: misma lógica con RDD | 39.9 s sobre la caché (9.9 veces DataFrames); totales iguales | incluido |
+
 ## 3. Filas no cubiertas de la Tabla 3.11
 
 | Fila | Evidencia | Consecuencia |
 |---|---|---|
 | Internos 1×, 10× y 100× en Lambda | `costagas-bronze-to-silver` no reconoce los nombres de las réplicas (detalle abajo) y no hay una función de medición en el stack | sin punto de quiebre medido de Lambda; la extrapolación de 1 395 MB no entra en la tabla |
-| GDELT 2020 en Lambda y en Glue | `landing/externo/gdelt/` no existe; la carga anual son unos 35 000 zip y la Lambda tiene 900 s (ver `bcrp_meses_en_castellano.md`) | la comparación DataFrames frente a RDD se midió sobre el balance interno, no sobre GDELT |
 
 ### Réplicas en Lambda: intento del 29/11/2026
 

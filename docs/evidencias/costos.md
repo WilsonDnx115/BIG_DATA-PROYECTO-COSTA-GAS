@@ -162,6 +162,20 @@ US$ 1.532 estimados por metadatos no se pudo atribuir corrida por corrida. Con l
 metadatos, el consumo bruto de Glue pasa el tope de diseño de US$ 1; el neto facturado sigue en
 cero por los créditos.
 
+### GDELT 2020 (29/11/2026, 14:20 a 14:33 hora de Lima)
+
+| Corrida | Clase | Estado | DPU-s | US$ |
+|---|---|---|---:|---:|
+| externos `jr_d4ae6727…` (5 trabajadores) | FLEX | SUCCEEDED sin GDELT ni BCRP: el stack se había redesplegado sin el permiso de `landing/externo/` | 328 | 0.026422 |
+| externos `jr_383a35c0…` (5 trabajadores) | FLEX | SUCCEEDED | 896 | 0.072178 |
+
+Lambda `costagas-extractor-gdelt`: 14 invocaciones de 2 048 MB (12 meses, 2 recargas y la medición
+de 900 s, con sus reintentos automáticos), dentro de la capa gratuita de 400 000 GB-s al mes. S3:
+3.04 GB en `landing/externo/gdelt/` hasta su borrado.
+
+Con estas dos corridas, el historial de Glue suma 38 corridas y 17 046 DPU-s: **US$ 1.630608 por
+metadatos**.
+
 ### Costo de operación por entrega
 
 Una entrega se procesa con una corrida `evento` en clase STANDARD. La corrida exitosa de hoy

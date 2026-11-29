@@ -88,13 +88,12 @@ Después de la corrida `evento`, consultas en Athena (`costagas_gold`):
 
 ## Fuentes externas no cubiertas
 
-`mercado_mes` tiene solo el tipo de cambio. Las demás columnas quedan nulas por estas causas,
-medidas el 29/11/2026:
+`mercado_mes` tiene el tipo de cambio y, desde la tarde del 29/11/2026, los eventos de GDELT 2020
+([gdelt_2020.md](gdelt_2020.md)). Las demás columnas quedan nulas por estas causas:
 
 | Fuente | Evidencia | Consecuencia |
 |---|---|---|
 | Facilito (Osinergmin) | `costagas-extractor-facilito` devolvió `HTTP Error 404` para `https://www.facilito.gob.pe/facilito/rest/consulta/precios` (request `76b4d925-6422-4ee0-80da-0c55b030109c`) | sin precio de GLP por mes |
-| GDELT 2020 | `landing/externo/gdelt/` no existe; la carga anual son ~35 000 zip y la Lambda tiene 900 s de tiempo máximo | sin conteo de eventos por mes |
 | YouTube y resoluciones | `landing/externo/youtube/` y `landing/externo/resoluciones/` no existen | sin temas de LDA |
 
 Ninguna de estas fuentes alimenta S1–S12 ni el modelo de S12; el tipo de cambio, que sí los
