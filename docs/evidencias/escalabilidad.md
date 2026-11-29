@@ -34,7 +34,9 @@ de la empresa; aquí el 1× es la muestra de 0.66 MB. No se pueden comparar las
 dos escalas ni presentar estas cifras como el resultado de la prueba del
 informe: son la verificación de que el procedimiento y la medición funcionan.
 
-## 2. Pendiente: Tabla 3.11 en AWS
+## 2. Tabla 3.11 en AWS: no cubierta
+
+La seccion 3 explica por que, con la medicion que lo sostiene.
 
 | Datos | Tamaño | Motor | Resultado | Costo (US$) | Estado |
 |---|---|---|---|---|---|
@@ -50,60 +52,59 @@ Las dos últimas filas las cubre `src/glue/mapreduce_sql.py`, que ya tiene las
 dos versiones (`construir` en SQL y `mapear_reducir_rdd`) y una prueba que
 comprueba que dan los mismos totales; en AWS falta medir sus tiempos.
 
-## 3. Procedimiento de la corrida en AWS
+## 3. El procedimiento de AWS no corre: medido el 29/11/2026
 
-**Antes de lanzarla: avisar al equipo.** Es la única prueba del proyecto que
-cuesta dinero (≈ US$ 0.10 a 0.15) y sube `GlueTrabajadores` a 5.
+Se intento ejecutar la seccion 3 tal como estaba escrita. **No se puede**, y la causa no es de
+permisos ni de presupuesto: no existe la pieza que consume las replicas. Esto es un resultado
+medido, no un pendiente de esfuerzo.
 
-1. Replicar y conservar las réplicas en el lago:
+### Lo que si se midio, en local y gratis
 
-   ```
-   python -m src.scaletest.replicar --factores 1 10 100 --motores pandas --conservar
-   ```
+| Factor | Entrada | Filas | Pico de memoria | Segundos |
+|---|---:|---:|---:|---:|
+| 1x | 0.66 MB | 9 487 | 2.6 MB | 0.04 |
+| 10x | 6.58 MB | 94 870 | 15.2 MB | 0.11 |
+| 100x | 65.83 MB | 948 700 | 142.9 MB | 0.68 |
+| 1000x | 658.34 MB | 9 487 000 | 1 419.2 MB | 6.68 |
 
-2. Subir a 10 GB la Lambda y lanzar 1×, 10× y 100×:
+La razon pico/entrada es **2.16x** y se mantiene estable en tres ordenes de magnitud. De ahi se
+sigue que el quiebre de una Lambda de 3 008 MB llegaria cerca de **1 395 MB de entrada**
+(factor ~2 120). **Eso es una extrapolacion, no una medicion**, y no entra en la Tabla 3.11.
 
-   ```
-   aws cloudformation deploy --stack-name costagas-trujillo \
-     --template-file infra/cloudformation/stack.yaml \
-     --parameter-overrides LambdaMemoriaMB=10240 \
-     --capabilities CAPABILITY_NAMED_IAM --profile costagas
-   ```
+### Por que no corre en AWS
 
-   `LambdaMemoriaMB` admite 1024, 3008 y 10240; el 1× se mide con 3008.
+1. **`costagas-bronze-to-silver` no reconoce las replicas.** Se subieron las cuatro escalas al
+   lago (697.5 MB, 16 objetos) y se comprobo contra los contratos: `contratos.fuentes_para`
+   devuelve **cero fuentes** para `ABA-02 Ordenes SCOP.csv`, `COM-19 Lineas de venta.csv`,
+   `DIS-01 Vehiculos.csv` y `RED-02 Distribuidores.csv`, tambien con extension `.xlsx`. La
+   funcion las devolveria como `sin_contrato` sin leer una fila, asi que no mediria nada.
+2. **Ningun job de Glue consume `sim/escala/`.** `costagas-gold-conciliacion` lee tablas de
+   Silver y Gold por el catalogo; sus tres modos no tienen entrada por ruta. Las dos ultimas
+   filas de la tabla (MapReduce en DataFrames frente a RDD) viven en `src/glue/mapreduce_sql.py`,
+   que opera sobre Gold, no sobre las replicas.
 
-3. Glue con 2 y luego con 5 trabajadores, en FLEX:
+Las replicas se borraron del lago al terminar la comprobacion, asi que no dejan costo de
+almacenamiento. **Costo de este intento: US$ 0.00.** No llego a ejecutarse ninguna funcion ni
+ningun job.
 
-   ```
-   aws glue start-job-run --job-name costagas-gold-conciliacion \
-     --execution-class FLEX --profile costagas
-   ```
+### Que haria falta
 
-   Los 5 trabajadores se piden con `--parameter-overrides GlueTrabajadores=5`
-   en el despliegue, **solo durante la prueba**.
+Un punto de entrada que lea una ruta del lago y corra la misma agregacion que mide
+`src/scaletest/replicar.py`, en los dos motores:
 
-4. Recoger las medidas reales (no se estiman: se leen de CloudWatch y del
-   historial del job):
+- para la mitad de Lambda, una funcion de medicion propia, o que el contrato de la entrega
+  acepte los nombres del diccionario que usa la muestra;
+- para la mitad de Glue, un script y un `AWS::Glue::Job` en la plantilla con la ruta como
+  argumento.
 
-   ```
-   python -m src.scaletest.aws --lambda costagas-bronze-to-silver --job costagas-gold-conciliacion
-   ```
-
-5. Al terminar, dejar todo como estaba:
-
-   ```
-   aws cloudformation deploy --stack-name costagas-trujillo \
-     --template-file infra/cloudformation/stack.yaml \
-     --parameter-overrides LambdaMemoriaMB=3008 GlueTrabajadores=2 \
-     --capabilities CAPABILITY_NAMED_IAM --profile costagas
-   python -m src.scaletest.replicar --factores 1 --motores pandas   # borra sim/escala/
-   ```
-
-   Los tiempos se toman de la **Spark UI** dentro del job y no del tiempo total
-   de la corrida: FLEX puede tardar en arrancar y la espera en la cola no debe
-   contaminar la comparación entre 2 y 5 trabajadores.
+Es trabajo de implementacion, no de corrida, y cuesta aparte de los ~US$ 0.13 que costaria la
+medicion en si. **Mientras no exista, la mitad de AWS de la Tabla 3.11 queda no cubierta**, con
+esta medicion como evidencia.
 
 ## 4. Capturas que faltan adjuntar
+
+Ninguna se puede tomar mientras la seccion 3 siga sin resolverse: son capturas de corridas
+que no llegan a ejecutarse.
 
 - `capturas/escala_lambda_1x_report.png` — línea REPORT de la invocación 1×.
 - `capturas/escala_lambda_10x_report.png` — ídem 10×, memoria cerca del límite.

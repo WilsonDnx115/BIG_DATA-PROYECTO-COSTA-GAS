@@ -36,6 +36,9 @@ from src.silver.transformar import TRANSFORMACIONES
 # faulthandler la escribe en stderr, que Lambda manda a CloudWatch.
 faulthandler.enable()
 
+# Las replicas de la prueba de escalabilidad (W24) viven bajo este prefijo del lago.
+PREFIJO_ESCALA = "/sim/escala/"
+
 _COLUMNAS_DE_TOTAL = ("proveedor", "tipo", "numero", "proyecto", "articulo", "mes_texto", "placa")
 
 
@@ -178,6 +181,17 @@ def leer_tabla(tabla: str) -> pd.DataFrame:
     return pa.concat_tables([pq.read_table(a) for a in archivos]).to_pandas()
 
 
+def es_replica_de_escala(key: str) -> bool:
+    """Las replicas de la prueba de escalabilidad (W24) viven bajo `sim/escala/`.
+
+    Se llaman igual que los archivos de la entrega real —`ABA-02 Ordenes SCOP.csv` y
+    demas— porque replican su formato, asi que el contrato las reconoce y, sin esta
+    comprobacion, su contenido sintetico **reemplazaria el Parquet de Silver** de esa
+    fuente. La regla del proyecto es que los datos sinteticos no salen de `scaletest/`.
+    """
+    return PREFIJO_ESCALA in f"/{key.lstrip('/')}"
+
+
 def lambda_handler(event, context):  # pragma: no cover - se prueba en AWS
     resultados = []
     for rec in event.get("Records", []):
@@ -185,7 +199,9 @@ def lambda_handler(event, context):  # pragma: no cover - se prueba en AWS
         key = urllib.parse.unquote_plus(rec["s3"]["object"]["key"])
         if key.endswith("/"):
             continue
-        resultados += procesar_archivo(f"s3://{bucket}/{key}")
+        # La replica se lee y se limpia igual —es lo que la prueba mide— pero no se escribe.
+        resultados += procesar_archivo(f"s3://{bucket}/{key}",
+                                       escribir=not es_replica_de_escala(key))
     resumen = [{k: r.get(k) for k in ("archivo", "tabla", "fuente", "estado", "filas_salida")} for r in resultados]
     print(json.dumps(resumen, ensure_ascii=False))       # solo conteos: ningún dato llega a los logs
     return {"procesados": len(resultados), "resultados": resumen}

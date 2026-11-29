@@ -562,7 +562,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Wilson · ingeniería de datos*
 
-- [ ] **W24** · prueba de escalabilidad (Tabla 3.11) — medida en local; **faltan las filas de AWS**
+- [ ] **W24** · prueba de escalabilidad (Tabla 3.11) — medida en local hasta 1000x (658 MB, pico 1 419 MB, razon 2.16x estable). **La mitad de AWS queda no cubierta**, medido el 29/11/2026: ninguna pieza consume las replicas —los contratos no reconocen sus nombres y ningun job de Glue lee `sim/escala/`— asi que falta implementar un punto de entrada antes de poder medir nada ([escalabilidad.md](docs/evidencias/escalabilidad.md), seccion 3)
 
 *Frank · análisis y modelado*
 
