@@ -289,6 +289,8 @@ def test_s12_cruce_tesoreria_logistica(spark):
 
 
 def test_llave_factura_normaliza_las_diez_razones_sociales_y_marcas(spark):
+    from src.glue import senales_spark
+
     proveedores = [
         "CORPORACION PRIMAX S.A.", "CORPORACION PRIMAX S.A", "CORPORACION PRIMAX SA",
         "CORPORACION PRIMAX", "SOLGAS S.A.", "SOLGAS S.A",
