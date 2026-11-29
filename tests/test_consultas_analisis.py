@@ -12,6 +12,9 @@ def _sql_sin_comentarios(ruta: Path) -> str:
 
 def test_consultas_del_detector_filtran_particiones_y_no_exponen_identificadores():
     archivos = sorted(CONSULTAS.glob("detector_*.sql"))
+    placas = CONSULTAS / "placas_formato_antiguo.sql"
+    if placas.exists():
+        archivos.append(placas)
     assert archivos, "debe existir al menos una consulta de evidencia del detector"
 
     for ruta in archivos:
