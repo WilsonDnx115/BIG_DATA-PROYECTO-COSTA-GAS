@@ -128,27 +128,25 @@ LAKE_URI=s3://costagas-trujillo-lake-equipo01 python -m sql.athena.crear_tablas
 
 Al terminar: `SUFIJO=equipo01 ./infra/scripts/teardown.sh`.
 
-## Estado real al 28/11/2026
+## Estado real al 29/11/2026
 
 Implementado, probado, desplegado y corrido son cuatro cosas distintas, y esta tabla dice cuál
-alcanzó cada parte. El estado completo, con lo que falta y de quién depende, está en
-[docs/estado_y_pendientes.md](docs/estado_y_pendientes.md).
+alcanzó cada parte. **El sistema detecta anomalías**: descuadres entre tesorería y logística, caídas
+persistentes de una unidad frente a sus pares y precios o tipos de cambio fuera de rango. La causa
+(pago retenido o tardío, entrega parcial, nota de crédito, digitación, mercado o sustracción) la
+atribuye el control interno; una alerta no es un robo confirmado.
 
 | Parte | Hasta dónde llega | Evidencia |
 |---|---|---|
-| Contratos de las diez tablas Silver | **Corrido** sobre los 35 archivos de la entrega | [contracts/README.md](contracts/README.md) |
-| Ingesta y Bronze → Silver en AWS | **Corrido** el 28/11/2026: 26 Parquet y sus controles en `silver/`, las diez tablas en el catálogo `costagas_silver` | [calidad de la carga inicial](docs/evidencias/calidad_carga_inicial.md) |
-| Calidad de Silver frente a la Tabla 3.7 | **Medida** sobre la corrida real, por tabla y por fuente | [calidad de la carga inicial](docs/evidencias/calidad_carga_inicial.md) |
-| Tablas y vistas de Gold | **Desplegadas**: las quince tablas Iceberg y las ocho vistas están catalogadas, `fact_unidad_mes` incluida | catálogo `costagas_gold` |
-| Job de Gold | **Corrido** el 28/11 en su quinto intento: `fact_balance_planta` 57 filas, `fact_unidad_mes` 287 y `fact_alerta` 2 349, más las cinco dimensiones | [corrida de Gold](docs/evidencias/corrida_gold_2026-11-28.md) |
-| KPI por unidad y semáforo | **Bloqueados por calidad, como está diseñado**: las 287 filas salieron con `calidad_fuente_bloqueada` porque `gastos` y `unidades` incumplen `META_PLACA_VALIDA` | [corrida de Gold](docs/evidencias/corrida_gold_2026-11-28.md) |
-| Pipeline completo de punta a punta | **Corrido en local** con la muestra sintética; sus cifras no son resultados del negocio | [docs/evidencias/linea_base.md](docs/evidencias/linea_base.md) |
-| Modelo base y detector | **Implementados y probados**; su validación con datos reales espera la corrida de Gold | [docs/evidencias/wp_0.8_modelo_base.md](docs/evidencias/wp_0.8_modelo_base.md) |
-
-Gold ya corrió, pero **ninguna cifra de KPI por unidad puede presentarse todavía como resultado de
-la empresa**: el bloqueo por calidad de Silver sigue activo y 45 filas de `fact_unidad_mes` no
-tienen su unidad en `dim_unidad`. Las 2 349 alertas son candidatas a revisión documental, no robos
-confirmados.
+| Ingesta, Bronze y Silver | **Corrido** sobre los 35 archivos: las diez tablas en `costagas_silver` | [calidad de la carga inicial](docs/evidencias/calidad_carga_inicial.md) |
+| Job de Gold | **Corrido** en sus cuatro modos (`evento`, `entrenar`, `operacion`, `escala`); `fact_alerta` con 1 271 alertas en 7 de las 12 señales | [señales sin alertas](docs/evidencias/senales_sin_alertas.md) |
+| Cadena por evento | **Medida**: 60 s del evento al flujo de trabajo y 6 min 12 s del evento a Gold, lanzada por el disparador | [cadena por evento](docs/evidencias/cadena_por_evento.md) |
+| Clasificador S12 (MLlib) | **Entrenado y evaluado hacia adelante dos veces**; con la población de logística acierta 0.246 en las 5 de mayor riesgo por mes y la regla S2+S6 0.278, así que el sistema sigue con la regla | [segundo entrenamiento](docs/evidencias/s12_segundo_entrenamiento.md) |
+| Validación documental independiente | **Hecha** por Wilson en el portal: 30 alertas, 1 confirmada, 13 descartadas y 16 sin concluir; `linea_base_tecnica.json` lo genera el módulo | [revisión documental](docs/evidencias/revision_documental_29-11.md) |
+| KPI por unidad y semáforo | **Bloqueados por calidad, como está diseñado**: la placa válida no llega al 98 % en gastos y unidades | [Tabla 4.4 medida](docs/evidencias/tabla_4_4_medida.md) |
+| Portal y Grafana | **En vivo**: portal en CloudFront con Cognito y seis páginas de Grafana sobre Athena | [despliegue](docs/guias/despliegue_y_corridas.md) |
+| Costo | **Medido**: US$ 0.06 por entrega; el desarrollo llevó Glue a US$ 1.816 en 41 corridas, sobre el tope de US$ 1 | [costo de cierre](docs/evidencias/costo_tope_superado.md) |
+| Escenario B del detector | **No corrido**: la especificación sellada no está en `sim/_spec/` | [formato del escenario B](docs/modelos/formato_spec_b.md) |
 
 ## Equipo y responsabilidades
 
