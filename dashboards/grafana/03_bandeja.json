@@ -731,7 +731,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Una alerta es un **indicio que abre una revision documental**, no una perdida ni un robo confirmado. S1, S4 y S7 salen marcadas como indicio por muestra minima y no entran en la precision del modelo.\n\nEl cierre lo da la **revision ciega**, que hace alguien distinto del autor del detector y queda en `revision_alerta`. Mientras `estado_revision` diga `pendiente`, la alerta no sustenta ninguna decision sobre una persona."
+        "content": "Una alerta es un **indicio que abre una revision documental**, no una perdida ni un robo confirmado. S1, S4 y S7 salen marcadas como indicio por muestra minima y no entran en la precision del modelo.\n\nEl cierre lo da la **validacion documental independiente**: la hace alguien distinto del autor del detector, sin ver el puntaje del modelo, y queda en `revision_alerta`. Mientras `estado_revision` diga `pendiente`, la alerta no sustenta ninguna decision sobre una persona."
       }
     },
     {
@@ -991,7 +991,7 @@
       "id": 10,
       "type": "table",
       "title": "Alertas del mes, de mayor a menor puntaje",
-      "description": "Las filas de v_alerta tal cual, ordenadas por puntaje. Para la revision ciega usese la pagina de revision, que no muestra puntaje ni probabilidad.",
+      "description": "Las filas de v_alerta tal cual, ordenadas por puntaje. Para la validacion documental independiente use la pagina de revision, que no muestra puntaje ni probabilidad.",
       "gridPos": {
         "x": 0,
         "y": 21,

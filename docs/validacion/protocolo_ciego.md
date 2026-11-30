@@ -1,4 +1,4 @@
-# Protocolo de la validación documental ciega
+# Protocolo de la validación documental independiente
 
 Proyecto Costa Gas Trujillo · responsable: Coordinación (Bruno Ordóñez Gonzales).
 Referencias: informe v16, sección 4.3 (validación documental ciega y KPI 5) y Tabla 4.11 (página
