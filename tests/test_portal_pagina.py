@@ -140,3 +140,12 @@ def test_el_portal_no_pinta_un_cero_cuando_el_modelo_no_trae_la_cifra():
     bloque = PANEL[PANEL.index("function pct("):PANEL.index("function pintarModelo")]
 
     assert "sin dato" in bloque
+
+
+def test_el_resumen_de_kpi_enlaza_a_grafana():
+    """Informe, Tabla 2.6 (M9): el portal muestra el resumen de KPI con enlace a Grafana."""
+    html = (RAIZ / "portal" / "index.html").read_text(encoding="utf-8")
+    bloque = html[html.index('id="kpis"'):html.index("</section>", html.index('id="kpis"'))]
+    assert 'href="https://serenepickup2773.grafana.net/dashboards"' in bloque
+    assert 'rel="noopener"' in bloque
+

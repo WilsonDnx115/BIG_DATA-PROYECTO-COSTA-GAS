@@ -1,70 +1,40 @@
 /* Portal Costa Gas (B10, W22). Hoja única para las dos páginas: carga de datos e
-   indicadores. Adaptable desde 320 px, sin desplazamiento horizontal, con modo oscuro del
-   sistema. Los colores van en variables y ningún estado se comunica solo con color: siempre
-   hay además un texto o una forma. */
+   indicadores. Adaptable desde 320 px, sin desplazamiento horizontal. Fondo claro, tarjetas
+   blancas con borde fino y un solo color de acento; el resto de los datos va en grises.
+   Ningún estado se comunica solo con color: siempre hay además un texto o una forma. */
 
 :root {
   /* Superficies y texto */
-  --fondo: #eef1f6;
-  --fondo-degradado: radial-gradient(1200px 400px at 50% -200px, #dde6f5 0%, #eef1f6 70%);
+  --fondo: #f7f7f5;
   --superficie: #ffffff;
-  --superficie-2: #f6f8fb;
-  --texto: #16202c;
-  --texto-suave: #5b6675;
-  --borde: #dde3eb;
-  --borde-fuerte: #c6cfdb;
+  --superficie-2: #fafaf8;
+  --texto: #1f2328;
+  --texto-suave: #6b6f76;
+  --borde: #e4e4df;
+  --borde-fuerte: #cfcfc8;
 
-  /* Marca */
-  --primario: #0b5cad;
-  --primario-oscuro: #084a8e;
-  --primario-tenue: #e7f0fb;
+  /* Acento único: azul marino. Se usa para la acción principal y para el dato que importa. */
+  --primario: #1f3a5f;
+  --primario-oscuro: #162b47;
+  --primario-tenue: #eef1f5;
   --primario-texto: #ffffff;
 
-  /* Estados */
-  --verde: #1e7d3a;
-  --verde-tenue: #e6f4ea;
-  --ambar: #a86400;
-  --ambar-tenue: #fdf2e0;
-  --rojo: #b3261e;
-  --rojo-tenue: #fdecea;
-  --foco: #ffb000;
+  /* Estados: tonos apagados, sin rellenos saturados */
+  --verde: #2f6b45;
+  --verde-tenue: #f1f5f2;
+  --ambar: #8a5a12;
+  --ambar-tenue: #f8f3ea;
+  --rojo: #a63d2a;
+  --rojo-tenue: #f8efec;
+  --foco: #1f3a5f;
 
-  /* Forma */
-  --radio: 12px;
-  --radio-sm: 8px;
-  --margen: 16px;
-  --sombra: 0 1px 2px rgba(16, 32, 54, 0.06), 0 8px 24px rgba(16, 32, 54, 0.06);
-  --sombra-alta: 0 2px 4px rgba(16, 32, 54, 0.08), 0 16px 40px rgba(16, 32, 54, 0.1);
+  /* Forma y espacio */
+  --radio: 6px;
+  --radio-sm: 4px;
+  --margen: 24px;
+  --hueco: 16px;
 
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fondo: #0f141b;
-    --fondo-degradado: radial-gradient(1200px 400px at 50% -200px, #18222f 0%, #0f141b 70%);
-    --superficie: #19212b;
-    --superficie-2: #1f2834;
-    --texto: #e8ecf2;
-    --texto-suave: #9fabba;
-    --borde: #2b3542;
-    --borde-fuerte: #3a4654;
-
-    --primario: #5aa2f0;
-    --primario-oscuro: #7cb6f5;
-    --primario-tenue: #16263a;
-    --primario-texto: #0b1118;
-
-    --verde: #5cc47a;
-    --verde-tenue: #14271b;
-    --ambar: #f0b14a;
-    --ambar-tenue: #2a2114;
-    --rojo: #f2847b;
-    --rojo-tenue: #2c1816;
-
-    --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
-    --sombra-alta: 0 2px 4px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.4);
-  }
+  color-scheme: light;
 }
 
 *,
@@ -77,10 +47,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--fondo);
-  background-image: var(--fondo-degradado);
-  background-repeat: no-repeat;
   color: var(--texto);
-  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-feature-settings: "tnum" 1;
   overflow-x: hidden;
 }
 
@@ -89,137 +58,111 @@ body {
 code {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.875em;
-  padding: 1px 5px;
-  border-radius: 5px;
+  padding: 0 4px;
+  border-radius: 3px;
   background: var(--superficie-2);
   border: 1px solid var(--borde);
   overflow-wrap: anywhere;
 }
 
-a { color: var(--primario); text-underline-offset: 2px; }
+a { color: var(--primario); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
 
-:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 
 /* --- Cabecera y menú -------------------------------------------------------------------- */
 
+/* Solo el menú queda fijo al desplazarse: un desfase fijo bajo la cabecera falla en cuanto
+   la cabecera cambia de alto con el ancho de pantalla. */
 .cabecera {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
+  gap: 8px 24px;
+  align-items: baseline;
   justify-content: space-between;
-  padding: 12px var(--margen);
+  padding: 16px var(--margen);
   background: var(--superficie);
   border-bottom: 1px solid var(--borde);
 }
 
 .cabecera__marca {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
   min-width: 0;
-  padding-left: 46px;        /* deja sitio a la marca */
-  position: relative;
-  min-height: 36px;
 }
 
-/* La marca: dos letras en un disco. No es un logotipo de la empresa, es un distintivo. */
-.cabecera__marca::before {
-  content: "CG";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(140deg, var(--primario), var(--primario-oscuro));
-  color: var(--primario-texto);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.cabecera__titulo { font-weight: 700; font-size: 1.0625rem; letter-spacing: -0.01em; }
+.cabecera__titulo { font-weight: 600; font-size: 1rem; letter-spacing: -0.005em; }
 .cabecera__sub { color: var(--texto-suave); font-size: 0.8125rem; }
 
 .cabecera__usuario {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--texto-suave);
 }
 
-#usuario-nombre {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--primario-tenue);
-  color: var(--primario);
-  font-weight: 600;
-}
+#usuario-nombre { color: var(--texto); font-weight: 500; }
 
 .menu {
   position: sticky;
-  top: 61px;
+  top: 0;
   z-index: 19;
   display: flex;
-  gap: 4px;
+  gap: 24px;
   overflow-x: auto;
-  padding: 8px var(--margen);
+  padding: 0 var(--margen);
   background: var(--superficie);
   border-bottom: 1px solid var(--borde);
 }
 
 .menu a {
   flex: 0 0 auto;
-  padding: 7px 14px;
-  border-radius: 999px;
+  padding: 12px 0 10px;
+  border-bottom: 2px solid transparent;
   color: var(--texto-suave);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 
-.menu a:hover { background: var(--superficie-2); color: var(--texto); }
+.menu a:hover { color: var(--texto); }
 
 .menu a[aria-current="page"] {
-  background: var(--primario);
-  color: var(--primario-texto);
+  color: var(--texto);
+  border-bottom-color: var(--primario);
 }
 
 /* --- Contenido y tarjetas --------------------------------------------------------------- */
 
 .contenido {
   display: grid;
-  gap: var(--margen);
+  gap: var(--hueco);
   width: 100%;
-  max-width: 1100px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: calc(var(--margen) * 1.5) var(--margen) calc(var(--margen) * 2);
+  padding: var(--margen) var(--margen) calc(var(--margen) * 2);
 }
 
 .tarjeta {
   min-width: 0;
-  padding: calc(var(--margen) * 1.25);
+  padding: var(--margen);
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  box-shadow: var(--sombra);
 }
 
 .tarjeta h1,
 .tarjeta h2 {
   margin: 0 0 4px;
-  font-size: 1.1875rem;
-  letter-spacing: -0.01em;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
 .tarjeta h2 + .ayuda,
@@ -230,45 +173,46 @@ a { color: var(--primario); text-underline-offset: 2px; }
 /* La tarjeta de inicio de sesión va centrada y angosta: es lo único que hay en pantalla. */
 #sesion {
   width: 100%;
-  max-width: 460px;
+  max-width: 420px;
   margin: calc(var(--margen) * 2) auto;
-  padding: calc(var(--margen) * 1.75);
-  box-shadow: var(--sombra-alta);
+  padding: calc(var(--margen) * 1.25);
 }
 
-.ayuda { color: var(--texto-suave); font-size: 0.875rem; }
+.ayuda { color: var(--texto-suave); font-size: 0.8125rem; max-width: 72ch; }
 
 .aviso {
-  margin: var(--margen) var(--margen) 0;
-  padding: 12px 14px;
+  margin: var(--hueco) var(--margen) 0;
+  padding: 12px 16px;
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--primario);
   border-radius: var(--radio-sm);
-  background: var(--primario-tenue);
-  border-left: 4px solid var(--primario);
-  font-size: 0.9375rem;
+  background: var(--superficie);
+  font-size: 0.875rem;
 }
 
 .error {
   margin: 8px 0 0;
   padding: 10px 12px;
+  border: 1px solid var(--rojo);
   border-radius: var(--radio-sm);
   background: var(--rojo-tenue);
   color: var(--rojo);
-  font-weight: 600;
-  font-size: 0.9375rem;
+  font-weight: 500;
+  font-size: 0.875rem;
 }
 
 /* --- Formularios y botones -------------------------------------------------------------- */
 
-form { display: grid; gap: 10px; max-width: 440px; }
+form { display: grid; gap: 12px; max-width: 440px; }
 
-label { font-weight: 600; font-size: 0.875rem; }
+label { font-weight: 500; font-size: 0.8125rem; }
 
 input,
 select,
 textarea {
   width: 100%;
-  min-height: 44px;
-  padding: 9px 12px;
+  min-height: 40px;
+  padding: 8px 12px;
   font: inherit;
   color: var(--texto);
   background: var(--superficie);
@@ -277,16 +221,49 @@ textarea {
 }
 
 input:hover,
-select:hover { border-color: var(--primario); }
+select:hover,
+textarea:hover { border-color: var(--texto-suave); }
 
 input[type="file"] { padding: 8px; background: var(--superficie-2); }
 
+/* Opciones de radio y casilla: tamaño natural, con su texto al lado. */
+input[type="radio"],
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 3px 0 0;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: var(--primario);
+}
+
+fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-sm);
+}
+
+legend { padding: 0 6px; font-weight: 500; font-size: 0.8125rem; }
+
+fieldset label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
 .boton {
   justify-self: start;
-  min-height: 44px;
-  padding: 10px 20px;
+  min-height: 40px;
+  padding: 8px 18px;
   font: inherit;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--primario-texto);
   background: var(--primario);
   border: 1px solid var(--primario);
@@ -295,21 +272,20 @@ input[type="file"] { padding: 8px; background: var(--superficie-2); }
 }
 
 .boton:hover { background: var(--primario-oscuro); border-color: var(--primario-oscuro); }
-.boton:active { transform: translateY(1px); }
 
 .boton--secundario {
-  color: var(--primario);
-  background: transparent;
+  color: var(--texto);
+  background: var(--superficie);
   border-color: var(--borde-fuerte);
 }
 
-.boton--secundario:hover { background: var(--primario-tenue); border-color: var(--primario); }
+.boton--secundario:hover { background: var(--superficie-2); border-color: var(--texto-suave); }
 
 .boton:disabled { opacity: 0.55; cursor: progress; }
 
 progress {
   width: 100%;
-  height: 10px;
+  height: 6px;
   margin-top: 12px;
   accent-color: var(--primario);
 }
@@ -318,75 +294,78 @@ progress {
 
 .capas {
   display: grid;
-  gap: 10px;
+  gap: 0;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  margin: 12px 0 0;
+  margin: var(--hueco) 0 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-sm);
+  overflow: hidden;
 }
 
 .capa {
   display: grid;
   gap: 2px;
-  padding: 12px 14px 12px 32px;
+  padding: 14px 16px 14px 34px;
   position: relative;
-  background: var(--superficie-2);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-sm);
+  background: var(--superficie);
+  border-right: 1px solid var(--borde);
 }
+
+.capa:last-child { border-right: none; }
 
 /* El punto dice el estado por color y la etiqueta lo dice por texto: nunca solo el color. */
 .capa::before {
   content: "";
   position: absolute;
-  left: 14px;
-  top: 17px;
-  width: 9px;
-  height: 9px;
+  left: 16px;
+  top: 21px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--borde-fuerte);
 }
 
-.capa__nombre { font-weight: 700; font-size: 0.9375rem; }
+.capa__nombre { font-weight: 600; font-size: 0.875rem; }
 .capa__hora { color: var(--texto-suave); font-size: 0.8125rem; overflow-wrap: anywhere; }
 
 .capa--lista::before { background: var(--verde); }
-.capa--lista { background: var(--verde-tenue); border-color: var(--verde); }
 .capa--en-curso::before { background: var(--ambar); }
-.capa--en-curso { background: var(--ambar-tenue); border-color: var(--ambar); }
 .capa--fallo::before { background: var(--rojo); }
-.capa--fallo { background: var(--rojo-tenue); border-color: var(--rojo); }
+.capa--fallo .capa__nombre { color: var(--rojo); }
 
 /* --- Resumen de KPI del portal ---------------------------------------------------------- */
+/* Fila superior de cifras: etiqueta pequeña en gris, número grande, nota de contexto debajo. */
 
 .kpis {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  margin-top: 12px;
+  gap: 0;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin-top: var(--hueco);
+  border-top: 1px solid var(--borde);
 }
 
 .kpi {
-  padding: 14px;
-  background: var(--superficie-2);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-sm);
+  padding: 16px 20px 16px 0;
+  background: transparent;
 }
+
+.kpi + .kpi { padding-left: 20px; border-left: 1px solid var(--borde); }
 
 .kpi__nombre {
   display: block;
   color: var(--texto-suave);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .kpi__valor {
   display: block;
-  margin-top: 4px;
-  font-size: 1.625rem;
-  font-weight: 700;
+  margin-top: 6px;
+  font-size: 1.875rem;
+  line-height: 1.15;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -399,44 +378,32 @@ progress {
 /* --- Pie --------------------------------------------------------------------------------- */
 
 .pie {
-  padding: 20px var(--margen) 28px;
+  padding: 24px var(--margen) 32px;
   color: var(--texto-suave);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
 /* --- Tablero: filtros, paneles y gráficos ----------------------------------------------- */
-/* Cinco colores de serie, legibles en claro y en oscuro y distinguibles también por su
-   posición en la leyenda: el color nunca es el único portador del dato. */
+/* Una serie en el color de acento y las demás en grises: el ojo va primero al dato principal.
+   La posición en la leyenda distingue las series, así que el color no es el único portador. */
 
 :root {
-  --serie-1: #0b5cad;
-  --serie-2: #a8560b;
-  --serie-3: #1e7d3a;
-  --serie-4: #7b3fa0;
-  --serie-5: #8a6d00;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --serie-1: #6ba9f2;
-    --serie-2: #e79a4e;
-    --serie-3: #62c882;
-    --serie-4: #bd90e0;
-    --serie-5: #d7bb45;
-  }
+  --serie-1: #1f3a5f;
+  --serie-2: #8b9199;
+  --serie-3: #b9bdc3;
+  --serie-4: #5f656d;
+  --serie-5: #d6d8db;
 }
 
 .filtros {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
   align-items: flex-end;
-  margin-top: 12px;
-  padding: 12px;
-  background: var(--superficie-2);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-sm);
+  margin-top: var(--hueco);
+  padding: 0 0 var(--hueco);
+  border-bottom: 1px solid var(--borde);
 }
 
 .filtro { display: flex; flex-direction: column; gap: 4px; }
@@ -444,43 +411,39 @@ progress {
 .filtro label {
   color: var(--texto-suave);
   font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .filtro select { min-width: 8.5rem; }
 
 .paneles {
   display: grid;
-  gap: 14px;
+  gap: var(--hueco);
   grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-  margin-top: 12px;
+  margin-top: var(--hueco);
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  padding: 20px;
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  box-shadow: var(--sombra);
 }
 
 .panel__titulo {
   margin: 0;
-  color: var(--texto-suave);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--texto);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .panel__valor {
-  margin: 6px 0 10px;
-  font-size: 1.75rem;
-  font-weight: 700;
+  margin: 8px 0 12px;
+  font-size: 1.875rem;
+  line-height: 1.15;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -490,15 +453,15 @@ progress {
   flex: 1 1 auto;
   min-height: 60px;
   color: var(--texto-suave);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
-.panel__nota { margin: 10px 0 0; font-size: 0.8125rem; }
+.panel__nota { margin: 12px 0 0; font-size: 0.75rem; }
 
 .grafico { width: 100%; height: 200px; overflow: visible; }
-.grafico__eje { stroke: var(--borde-fuerte); stroke-width: 1; }
+.grafico__eje { stroke: var(--borde); stroke-width: 1; }
 .grafico__nota { fill: var(--texto-suave); font-size: 10px; }
-.grafico__linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico__linea { fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 
 .grafico__serie--1 { stroke: var(--serie-1); }
 .grafico__serie--2 { stroke: var(--serie-2); }
@@ -511,9 +474,9 @@ progress {
 .grafico__punto.grafico__serie--3, .grafico__barra.grafico__serie--3 { fill: var(--serie-3); }
 .grafico__punto.grafico__serie--4, .grafico__barra.grafico__serie--4 { fill: var(--serie-4); }
 .grafico__punto.grafico__serie--5, .grafico__barra.grafico__serie--5 { fill: var(--serie-5); }
-.grafico__barra { stroke: none; rx: 2; }
+.grafico__barra { stroke: none; rx: 1; }
 
-/* El semáforo no usa el color de la posición: rojo es rojo. */
+/* El semáforo no usa el color de la posición: rojo es rojo, en tono apagado. */
 .grafico__barra--rojo { fill: var(--rojo); }
 .grafico__barra--ambar { fill: var(--ambar); }
 .grafico__barra--verde { fill: var(--verde); }
@@ -521,20 +484,19 @@ progress {
 .leyenda {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 10px 0 0;
+  gap: 4px 16px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .leyenda__item { display: flex; align-items: center; gap: 6px; color: var(--texto-suave); }
 
 .leyenda__item::before {
   content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 12px;
+  height: 2px;
   background: var(--borde-fuerte);
 }
 
@@ -548,16 +510,16 @@ progress {
 
 .tabla-envoltura {
   overflow-x: auto;
-  margin-top: 12px;
+  margin-top: var(--hueco);
   border: 1px solid var(--borde);
   border-radius: var(--radio-sm);
 }
 
-.tabla { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 
 .tabla th,
 .tabla td {
-  padding: 9px 12px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--borde);
   text-align: left;
   white-space: nowrap;
@@ -566,22 +528,24 @@ progress {
 .tabla th {
   position: sticky;
   top: 0;
-  background: var(--superficie-2);
+  background: var(--superficie);
   color: var(--texto-suave);
   font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .tabla tr:last-child td { border-bottom: none; }
 .tabla tr:hover td { background: var(--superficie-2); }
 
-/* El texto de la tabla puede ser largo; los números se alinean por su coma decimal. */
+/* Las cifras tienen ancho fijo para que las columnas se alineen. */
 .tabla td { font-variant-numeric: tabular-nums; }
 
-@media (max-width: 480px) {
-  :root { --margen: 12px; }
+@media (max-width: 640px) {
+  :root { --margen: 16px; --hueco: 12px; }
   .cabecera__sub { display: none; }
-  .panel__valor { font-size: 1.5rem; }
+  .menu { gap: 18px; }
+  .capa { border-right: none; border-bottom: 1px solid var(--borde); }
+  .capa:last-child { border-bottom: none; }
+  .kpi + .kpi { padding-left: 0; border-left: none; border-top: 1px solid var(--borde); }
+  .kpi__valor, .panel__valor { font-size: 1.5rem; }
 }
