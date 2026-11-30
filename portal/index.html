@@ -114,6 +114,7 @@
           <legend>Estado</legend>
           <label><input type="radio" name="estado" value="confirmada" required> Confirmada: el segundo registro muestra la discrepancia</label>
           <label><input type="radio" name="estado" value="descartada"> Descartada: los documentos coinciden</label>
+          <label><input type="radio" name="estado" value="sin_concluir"> Sin concluir: no hay segundo registro contra el cual resolverla</label>
         </fieldset>
 
         <label for="campo-causa">Causa</label>
@@ -134,6 +135,12 @@
           <option value="2">2 · Descuadre confirmado: factura, pago y orden SCOP</option>
           <option value="3">3 · Pérdida atribuida: verificada en campo (pesaje, SCOP y ruta)</option>
         </select>
+
+        <!-- src/models/evaluacion_base.py rechaza toda decision terminada sin referencia, asi que
+             el campo es obligatorio salvo en «sin concluir», que no es una decision. -->
+        <label for="campo-ref">Referencia del documento o registro</label>
+        <input id="campo-ref" name="evidencia_ref" maxlength="200"
+               placeholder="Factura F001-1234, orden SCOP 98765, nota de credito NC-7">
 
         <label for="campo-nota">Nota (opcional, hasta 500 caracteres, sin datos personales)</label>
         <textarea id="campo-nota" name="nota" maxlength="500"

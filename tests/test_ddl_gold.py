@@ -175,7 +175,8 @@ def test_revision_alerta_tiene_lo_que_inserta_el_portal():
     from src.portal import revision
 
     sql = revision.sentencia({"id_alerta": "a", "estado": "confirmada", "causa": "digitacion",
-                              "nivel_evidencia": 3, "nota": None, "revisor_hash": "h",
+                              "nivel_evidencia": 3, "evidencia_ref": "F-1", "nota": None,
+                              "revisor_hash": "h",
                               "revisado_en": "2026-01-01T00:00:00Z"})
     insertadas = re.search(r"\(([^)]+)\) VALUES", sql).group(1)
     insertadas = {c.strip() for c in insertadas.split(",")}

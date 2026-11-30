@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS costagas_gold.revision_alerta (
   estado string COMMENT 'confirmada, descartada o sin_concluir',
   causa string COMMENT 'digitacion, pago_tardio, entrega_parcial, nota_credito, sustraccion_confirmada o sin_explicar',
   nivel_evidencia int COMMENT '1, 2 o 3; la sustraccion confirmada exige 3',
+  evidencia_ref string COMMENT 'el documento o registro que sostiene la decision; obligatorio en confirmada y descartada, nulo en sin_concluir',
   nota string COMMENT 'texto libre del revisor, sin datos personales',
   revisor_hash string COMMENT 'SHA-256 con sal del usuario de Cognito; no el nombre',
   revisado_en timestamp)
