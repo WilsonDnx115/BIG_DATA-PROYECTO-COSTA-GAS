@@ -81,3 +81,48 @@ GROUP BY 1, 2, 3 ORDER BY 4 DESC
 Y la precision del top 20, uniendo `fact_alerta` con `revision_alerta` por `id_alerta` y ordenando
 por `puntaje` descendente. El `INSERT` completo, con la regla de cada motivo, esta en
 [`sql/athena/queries/revision_por_contraste.sql`](../../sql/athena/queries/revision_por_contraste.sql).
+
+## Validacion documental independiente: el refrendo de Wilson (29/11/2026, 19:31 a 20:15)
+
+- **Revisor:** el usuario `wilson` del portal. Su `revisor_hash` (`d4ca2a60…`) se verifico con la sal
+  de Parameter Store; el del autor del modelo, `frank`, es otro. Wilson no es autor del
+  clasificador S12.
+- **Donde:** formulario del portal, que escribe en `costagas_gold.revision_alerta` con la
+  referencia del registro consultado. La lista salio de `v_revision_ciega`: alertas pendientes en
+  orden aleatorio, sin puntaje ni grado.
+- **Generado por el modulo:**
+  `python -m src.models.evaluacion_base --tipo-datos reales --fuente gold --autor-modelo frank`
+  produce [`linea_base_tecnica.json`](linea_base_tecnica.json) y la muestra ciega
+  [`expedientes_revision.csv`](expedientes_revision.csv). Nada se escribio a mano.
+
+| Senal | Confirmada | Descartada | Sin concluir |
+|---|---:|---:|---:|
+| S6 | 0 | 11 | 1 |
+| S10 | 0 | 0 | 11 |
+| S12 | 1 | 2 | 0 |
+| S3 | 0 | 0 | 2 |
+| S2 | 0 | 0 | 1 |
+| S11 | 0 | 0 | 1 |
+| **Total** | **1** | **13** | **16** |
+
+**30 alertas validas.** Una fila mas cita un id que no existe en `fact_alerta`
+(`b985b5ae…`, 23 caracteres): fue un error de tipeo que Wilson corrigio en la fila siguiente con
+el id correcto. El modulo la excluye y la declara en
+`entradas.ids_revisados_que_no_existen_en_fact_alerta`.
+
+**Lo que dice:** en una muestra aleatoria, de 14 alertas que se pudieron resolver, **1** fue una
+discrepancia real (0.07). Las de tipo de cambio igual a 1 (S6) son errores de digitacion, y los
+indicios de precio (S10, S3) no tienen segundo registro. La adjudicacion por contraste de arriba
+dio 13 de 13 en el top 20, pero es una regla automatica y no una revision independiente. Las dos
+cifras no se suman: miden muestras distintas con metodos distintos.
+
+**Lo que queda en `null` y por que** (`causas_null` del JSON): la precision@20 y la tasa base de
+la muestra del modulo necesitan que un revisor independiente decida las 30 alertas de
+`expedientes_revision.csv`. La recuperacion y la cobertura de kg necesitan un catalogo de casos y
+de diferencias firmado de la misma forma.
+
+**Desde las 21:40 del 29/11/2026, `v_alerta` solo cuenta revisiones de personas.** La vista excluye
+el identificador de la adjudicacion por contraste, asi que el KPI 5 del tablero paso de 14 de 31
+(mezclando la regla con la revision de Wilson) a **1 de 14**, y las 30 alertas adjudicadas por la
+regla volvieron a `pendiente` y a la lista de `v_revision_ciega`. Las filas siguen en
+`revision_alerta`: nada se borro.
