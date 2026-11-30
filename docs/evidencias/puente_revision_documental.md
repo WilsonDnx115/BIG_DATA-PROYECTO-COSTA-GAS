@@ -89,3 +89,25 @@ python -m pytest tests/test_revisiones_puente.py -q
 Las doce pruebas cubren los cuatro puntos: que `sin_concluir` se acepta, que una decisión sin
 referencia no pasa ni en el formulario ni en el INSERT, que la conversión traduce los tres
 estados y se queda con la última fila, y que el autor no puede firmar ni con su hash.
+
+---
+
+## 5. La función no tenía la sal (medido en el portal, 29/11/2026)
+
+Con el formulario ya desplegado, el primer envío real respondió:
+
+```
+No se registró: falta SEUDONIMO_SAL: el revisor no se guarda en claro
+```
+
+`revisor_hash` leía **solo** la variable de entorno, y la sal no se versiona ni viaja en la
+plantilla (3.8.4), así que en AWS nunca estaba. El rol del portal ya tenía
+`ssm:GetParameter` sobre `/costagas/seudonimo/sal` (`stack.yaml`, líneas 1199-1200) y el
+parámetro existe como `SecureString`: lo que faltaba era usarlo.
+
+**Corregido:** la sal sale de `limpieza.obtener_sal()`, el mismo camino que los clientes de
+Silver —entorno en local, Parameter Store en AWS—, y si no hay ninguna de las dos la revisión
+no se guarda, en vez de guardar al revisor en claro.
+
+**Consecuencia medida:** hasta este arreglo, **ninguna** revisión podía registrarse en el portal
+desplegado. El formulario corregido en el punto 1 y 2 era condición necesaria pero no suficiente.

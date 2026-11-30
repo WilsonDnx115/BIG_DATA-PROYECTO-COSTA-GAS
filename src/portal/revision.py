@@ -27,7 +27,7 @@ import os
 import re
 from datetime import datetime, timezone
 
-from src.common import config
+from src.common import config, limpieza
 from src.portal import manejar, usuario
 
 BASE = os.environ.get("BASE_GOLD", "costagas_gold")
@@ -55,8 +55,23 @@ class EvidenciaNoValida(ValueError):
 
 
 def revisor_hash(nombre: str, sal: str | None = None) -> str:
-    """El revisor se guarda seudonimizado, igual que las personas de Silver."""
-    semilla = sal if sal is not None else os.environ.get("SEUDONIMO_SAL", "")
+    """El revisor se guarda seudonimizado, igual que las personas de Silver.
+
+    La sal sale de `limpieza.obtener_sal()`: variable de entorno en local y
+    Parameter Store en AWS, el mismo camino que usan los clientes de Silver
+    (3.8.4). Leer solo la variable de entorno dejaba la funcion del portal sin
+    sal en AWS —la sal no se versiona ni viaja en la plantilla— y toda revision
+    respondia «falta SEUDONIMO_SAL», medido en el portal el 29/11/2026. El rol
+    ya tenia `ssm:GetParameter` sobre /costagas/seudonimo/sal; lo que faltaba
+    era usarlo.
+    """
+    if sal is not None:
+        semilla = sal
+    else:
+        try:
+            semilla = limpieza.obtener_sal()
+        except RuntimeError as e:
+            raise ValueError("falta SEUDONIMO_SAL: el revisor no se guarda en claro") from e
     if not semilla:
         raise ValueError("falta SEUDONIMO_SAL: el revisor no se guarda en claro")
     return hashlib.sha256(f"{semilla}|{nombre}".encode()).hexdigest()[:32]
