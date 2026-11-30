@@ -125,9 +125,9 @@ def test_una_meta_sin_su_metrica_no_se_incumple(spark, control):
 # --- Bloqueo de metricas de Gold (commit AR09) --------------------------------
 # Estas no necesitan Spark: `bloqueos` trabaja sobre las filas, asi que la regla de
 # CLAUDE.md queda probada tambien donde Spark no corre.
-def _fila(tabla, fuente="f1", cumple=True, metas=()):
+def _fila(tabla, fuente="f1", cumple=True, metas=(), **tasas):
     return {"tabla": tabla, "fuente": fuente, "cumple": cumple,
-            "metas_incumplidas": list(metas)}
+            "metas_incumplidas": list(metas), **tasas}
 
 
 def _todas_cumplen():
@@ -194,6 +194,69 @@ def test_el_estado_sin_datos_bloquea_todo_y_no_falla():
     resultado = cs.bloqueos([])
     assert all(v["estado"] == cs.SIN_MEDIR for v in resultado.values())
     assert cs.kpi_bloqueados([]) == ["kpi_1", "kpi_2", "kpi_3", "kpi_4", "kpi_5"]
+
+
+# --- Cobertura de atribucion (ADR 0033) ---------------------------------------
+# Una placa que falta no es un valor malo: es una fila que no se puede atribuir a una
+# unidad. Esa fila ya pasa a nulo y se cuenta, asi que el KPI se publica sobre lo
+# atribuible con su cobertura, en vez de no publicarse.
+
+def test_la_placa_que_falta_publica_con_cobertura_en_vez_de_bloquear():
+    filas = [f for f in _todas_cumplen() if f["tabla"] != "gastos"]
+    filas.append(_fila("gastos", cumple=False, metas=["META_PLACA_VALIDA"],
+                       placa_valida=0.9469))
+
+    kpi4 = cs.bloqueos(filas)["kpi_4"]
+    assert kpi4["estado"] == cs.PUBLICADO_CON_COBERTURA
+    assert kpi4["publicable"] is True
+    assert kpi4["cobertura"] == pytest.approx(0.9469)
+    assert kpi4["tablas_con_cobertura_parcial"] == ["gastos"]
+    assert "0.9469" in kpi4["motivo"] and "ADR 0033" in kpi4["motivo"]
+
+
+def test_la_cobertura_del_kpi_es_la_peor_de_sus_fuentes():
+    """Al juntar las tablas, lo atribuible es lo que cubre la más floja."""
+    filas = [f for f in _todas_cumplen() if f["tabla"] not in ("gastos", "unidades")]
+    filas.append(_fila("gastos", cumple=False, metas=["META_PLACA_VALIDA"],
+                       placa_valida=0.9469))
+    filas.append(_fila("unidades", cumple=False, metas=["META_PLACA_VALIDA"],
+                       placa_valida=0.8010))
+
+    assert cs.bloqueos(filas)["kpi_4"]["cobertura"] == pytest.approx(0.8010)
+
+
+def test_bajo_el_piso_de_cobertura_vuelve_a_bloquearse():
+    """Con menos de META_KG_CUBIERTOS atribuido, lo medido ya no representa al total."""
+    filas = [f for f in _todas_cumplen() if f["tabla"] != "gastos"]
+    filas.append(_fila("gastos", cumple=False, metas=["META_PLACA_VALIDA"],
+                       placa_valida=cs.PISO_COBERTURA - 0.01))
+
+    kpi4 = cs.bloqueos(filas)["kpi_4"]
+    assert kpi4["estado"] == cs.BLOQUEADO and kpi4["publicable"] is False
+    assert "bajo el piso" in kpi4["motivo"] or "el piso es" in kpi4["motivo"]
+
+
+def test_sin_la_tasa_medida_no_se_publica_una_cobertura_inventada():
+    filas = [f for f in _todas_cumplen() if f["tabla"] != "gastos"]
+    filas.append(_fila("gastos", cumple=False, metas=["META_PLACA_VALIDA"]))
+
+    kpi4 = cs.bloqueos(filas)["kpi_4"]
+    assert kpi4["estado"] == cs.BLOQUEADO
+    assert kpi4["cobertura"] is None and "sin medir" in kpi4["motivo"]
+
+
+def test_un_valor_malo_sigue_bloqueando_aunque_haya_cobertura():
+    """kg_positivo no es cobertura: es un kilaje que no se puede usar. Eso sí bloquea."""
+    filas = [f for f in _todas_cumplen() if f["tabla"] != "pedidos_proveedor"]
+    filas.append(_fila("pedidos_proveedor", cumple=False, metas=["META_KG_EN_RANGO"],
+                       kg_positivo=0.2352))
+
+    kpi3 = cs.bloqueos(filas)["kpi_3"]
+    assert kpi3["estado"] == cs.BLOQUEADO and kpi3["publicable"] is False
+
+
+def test_el_piso_de_cobertura_sale_de_config_y_no_es_un_numero_suelto():
+    assert cs.PISO_COBERTURA == config.META_KG_CUBIERTOS
 
 
 def test_cada_kpi_declara_la_tabla_de_gold_que_lee_su_vista():

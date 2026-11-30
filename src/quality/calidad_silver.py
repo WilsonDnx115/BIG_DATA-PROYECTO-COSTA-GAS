@@ -34,6 +34,18 @@ METAS: dict[str, tuple[str, float]] = {
     "scop_presente": ("META_SCOP_COMPRAS", config.META_SCOP_COMPRAS),
 }
 
+# De las metas de arriba, estas dos no miden si un valor esta mal: miden que fraccion de
+# las filas se puede **atribuir a una unidad**. La fila sin placa valida ya pasa a nulo y
+# se cuenta (`CLAUDE.md`, «no inventar datos al limpiar»), asi que el KPI por unidad se
+# calcula sobre la parte atribuible y lo que falta es cobertura, no un dato malo. Ver el
+# [ADR 0033](../../docs/adr/0033-cobertura-de-atribucion-no-bloquea.md).
+METAS_DE_ATRIBUCION = ("placa_valida", "kg_con_placa_valida")
+
+# Piso de cobertura para publicar igual: por debajo, lo medido ya no representa al total.
+# Es `META_KG_CUBIERTOS` (0.50), el mismo de la Tabla 4.7 para los kg atribuibles; no se
+# inventa un umbral nuevo.
+PISO_COBERTURA = config.META_KG_CUBIERTOS
+
 # Metricas que cuentan filas corregidas, no rechazadas: la fila se conserva y se arregla.
 # Crece a medida que las transformaciones registren mas correcciones.
 CORRECCIONES = ("fechas_invertidas",)
@@ -75,6 +87,7 @@ KPI_FUENTES: dict[str, dict] = {
 }
 
 PUBLICADO = "publicado"
+PUBLICADO_CON_COBERTURA = "publicado_con_cobertura"
 BLOQUEADO = "bloqueado"
 SIN_MEDIR = "sin_medir"
 
@@ -98,21 +111,39 @@ def _estado_por_tabla(calidad) -> dict[str, dict]:
     de esas corridas no cumple, la tabla no cumple: la metrica de Gold se calcula sobre
     la tabla completa, no sobre la fuente que si paso.
     """
+    de_atribucion = {METAS[m][0] for m in METAS_DE_ATRIBUCION}
     resumen: dict[str, dict] = {}
     for fila in _filas(calidad):
         tabla = fila.get("tabla")
         if not tabla:
             continue
         info = resumen.setdefault(tabla, {"cumple": True, "metas_incumplidas": [],
-                                          "fuentes": [], "fuentes_que_incumplen": []})
+                                          "fuentes": [], "fuentes_que_incumplen": [],
+                                          "metas_de_cobertura": [], "cobertura": None})
         info["fuentes"].append(fila.get("fuente"))
+
+        # La cobertura de la tabla es la peor de sus fuentes: es la fraccion de filas que
+        # se puede atribuir a una unidad cuando se juntan todas.
+        for metrica in METAS_DE_ATRIBUCION:
+            tasa = fila.get(metrica)
+            if tasa is not None:
+                info["cobertura"] = (tasa if info["cobertura"] is None
+                                     else min(info["cobertura"], tasa))
+
         metas = list(fila.get("metas_incumplidas") or [])
+        estrictas = [m for m in metas if m not in de_atribucion]
+        cobertura = [m for m in metas if m in de_atribucion]
+
         if not fila.get("cumple", True) or metas:
-            info["cumple"] = False
             info["fuentes_que_incumplen"].append(fila.get("fuente"))
-            for meta in metas:
-                if meta not in info["metas_incumplidas"]:
-                    info["metas_incumplidas"].append(meta)
+        if estrictas or (not metas and not fila.get("cumple", True)):
+            info["cumple"] = False
+        for meta in estrictas:
+            if meta not in info["metas_incumplidas"]:
+                info["metas_incumplidas"].append(meta)
+        for meta in cobertura:
+            if meta not in info["metas_de_cobertura"]:
+                info["metas_de_cobertura"].append(meta)
     return resumen
 
 
@@ -136,6 +167,7 @@ def bloqueos(calidad, kpi_fuentes: dict | None = None) -> dict[str, dict]:
     salida: dict[str, dict] = {}
     for kpi, cfg in kpi_fuentes.items():
         incumplen, sin_medir, metas = [], [], []
+        con_cobertura, metas_cobertura, cobertura = [], [], None
         for tabla in cfg["exigidas"]:
             info = por_tabla.get(tabla)
             if info is None:
@@ -144,6 +176,22 @@ def bloqueos(calidad, kpi_fuentes: dict | None = None) -> dict[str, dict]:
             if not info["cumple"]:
                 incumplen.append(tabla)
                 metas += [m for m in info["metas_incumplidas"] if m not in metas]
+            if info.get("metas_de_cobertura"):
+                con_cobertura.append(tabla)
+                metas_cobertura += [m for m in info["metas_de_cobertura"]
+                                    if m not in metas_cobertura]
+            if info.get("cobertura") is not None:
+                cobertura = (info["cobertura"] if cobertura is None
+                             else min(cobertura, info["cobertura"]))
+
+        # Cobertura por debajo del piso: lo atribuible ya no representa al total y el KPI
+        # vuelve a bloquearse, ahora por cobertura y no por un valor malo. Sin la tasa
+        # medida tampoco se publica: no se puede etiquetar una cifra con una cobertura
+        # que nadie midio.
+        bajo_el_piso = con_cobertura and (cobertura is None or cobertura < PISO_COBERTURA)
+        if bajo_el_piso:
+            incumplen += [t for t in con_cobertura if t not in incumplen]
+            metas += [m for m in metas_cobertura if m not in metas]
 
         # Una fuente opcional que incumple no bloquea, pero se informa: el KPI ya declara
         # ese supuesto en su vista y el tablero lo etiqueta.
@@ -155,21 +203,32 @@ def bloqueos(calidad, kpi_fuentes: dict | None = None) -> dict[str, dict]:
             estado = BLOQUEADO
             motivo = (f"{', '.join(sorted(incumplen))} incumple "
                       f"{', '.join(sorted(metas))} (Tabla 3.7)")
+            if bajo_el_piso:
+                medida = f"{cobertura:.4f}" if cobertura is not None else "sin medir"
+                motivo += (f"; la cobertura atribuible es {medida}, y el piso es "
+                           f"{PISO_COBERTURA}")
         elif sin_medir:
             estado = SIN_MEDIR
             motivo = (f"sin corrida en silver/_control/ de {', '.join(sorted(sin_medir))}: "
                       "no hay nada medido que publicar")
+        elif con_cobertura:
+            estado = PUBLICADO_CON_COBERTURA
+            motivo = (f"se publica sobre lo atribuible: cobertura {cobertura:.4f} en "
+                      f"{', '.join(sorted(con_cobertura))} (ADR 0033). Las filas sin atribuir "
+                      "pasan a nulo y se cuentan; la cifra se etiqueta con su cobertura")
         else:
             estado = PUBLICADO
             motivo = "todas sus fuentes Silver cumplen las metas de la Tabla 3.7"
 
         salida[kpi] = {
             "estado": estado,
-            "publicable": estado == PUBLICADO,
+            "publicable": estado in (PUBLICADO, PUBLICADO_CON_COBERTURA),
             "tabla_gold": cfg["tabla_gold"],
             "tablas_que_incumplen": sorted(incumplen),
             "tablas_sin_medir": sorted(sin_medir),
             "metas_incumplidas": sorted(metas),
+            "cobertura": cobertura,
+            "tablas_con_cobertura_parcial": sorted(set(con_cobertura) - set(incumplen)),
             "fuentes_opcionales_ausentes_o_incumplidas": sorted(set(opcionales)),
             "motivo": motivo,
         }
