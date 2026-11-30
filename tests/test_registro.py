@@ -126,3 +126,25 @@ def test_modelo_mllib_se_guarda_con_overwrite():
     modelo = ModeloMllibFalso()
     assert registro._guardar_modelo(modelo, "s3://lago/gold/_modelos/s12/corrida=x/modelo")         == "s3://lago/gold/_modelos/s12/corrida=x/modelo"
     assert modelo.llamadas == ["overwrite", ("save", "s3://lago/gold/_modelos/s12/corrida=x/modelo")]
+
+
+def test_revertir_sin_vigente_previo_deja_el_registro_sin_vigente(lago):
+    """El primer modelo pasa la validacion pero la evaluacion hacia adelante dice «usa la regla»."""
+    retador = registro.guardar(ModeloFalso(), {"precision": 0.15, "recall": 0.73}, fecha="2026-11-30")
+    assert registro.promover_si_mejora(retador) is True
+
+    registro.revertir_promocion(None)
+
+    assert registro.vigente() is None
+
+
+def test_revertir_con_vigente_previo_lo_restaura(lago):
+    actual = registro.guardar(ModeloFalso("vigente"), {"precision": 0.70, "recall": 0.62}, fecha="2026-11-01")
+    registro.promover_si_mejora(actual)
+    previo = registro.vigente()
+    retador = registro.guardar(ModeloFalso("retador"), {"precision": 0.85, "recall": 0.60}, fecha="2026-11-26")
+    registro.promover_si_mejora(retador)
+
+    registro.revertir_promocion(previo)
+
+    assert registro.vigente()["version"] == previo["version"]

@@ -103,6 +103,20 @@ def vigente(base: str | None = None, modelo_nombre: str = MODELO) -> dict | None
     return _leer_json(f"{base}/{VIGENTE}")
 
 
+def revertir_promocion(previo: dict | None, base: str | None = None, modelo_nombre: str = MODELO) -> None:
+    """Deja el registro como estaba antes de promover: el vigente anterior o ninguno.
+
+    La promocion se decide con la validacion; la evaluacion hacia adelante llega despues. Si esa
+    evaluacion dice que el modelo no supera a la regla S2+S6, el modelo no queda vigente: el
+    detector sigue con la regla y `vigente.json` no lo anuncia (src/portal/estado.py).
+    """
+    ruta = ruta_vigente(modelo_nombre, base)
+    if previo is None:
+        lake_io.borrar(ruta)
+    else:
+        lake_io.escribir_json(previo, ruta)
+
+
 def promover_si_mejora(retador: dict, actual: dict | None = None, base: str | None = None,
                        modelo_nombre: str = MODELO) -> bool:
     """Deja al retador como vigente solo si sube la precision y su recall alcanza el minimo.

@@ -190,3 +190,14 @@ pasó de 0 filas a 26 controles de 10 tablas Silver (consulta en Athena: `SELECT
 bool_and(cumple) FROM calidad_silver GROUP BY tabla`). Incumplen sus metas `gastos`, `unidades`,
 `ventas_unidad_mes` y `pedidos_proveedor`. Historial de Glue: 39 corridas, US$ 1.676847 por
 metadatos.
+
+## Corrida del 29/11/2026, 21:19 (Lima)
+
+| Fecha/hora (Lima) | Run ID | Modo | Clase | Estado | DPUSeconds | Tarifa (US$/DPU-h) | Costo (US$) |
+|---|---|---|---|---|---:|---:|---:|
+| 2026-11-29 21:19 | `jr_324231b0c6e6d39270bb3a16e5701c69937973f14e234d22bf911977ab12c7d4` | entrenar | FLEX | SUCCEEDED | 1 113 | 0.29 | 0.089658 |
+
+Estimado antes de lanzarla: US$ 0.06 (la corrida `entrenar` anterior consumio 669 DPU-s). Real:
+US$ 0.090, porque la evaluacion recorre ademas el historial de cada serie. Acumulado de Glue al
+cierre en [costo_tope_superado.md](costo_tope_superado.md).
+

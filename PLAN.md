@@ -573,6 +573,8 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 - [x] **F22** · analysis: cifras del informe medidas con los datos — 7 consultas en `sql/athena/analisis/` con `tests/test_consultas_analisis.py`
 - [x] **F23** · docs: tecnicas de modelado con archivo y linea — [tecnicas_curso.md](docs/tecnicas_curso.md)
 - [x] **F24** · docs(resultados): tablas del modelado para el informe — informe v19 generado el 29/11 con las cifras medidas
+- [x] **F25** · exp(models): segundo entrenamiento del S12 con la poblacion de logistica y el historial de la serie — PR #71 y corrida `entrenar` del 29/11, 21:19 (US$ 0.090); [evidencia](docs/evidencias/s12_segundo_entrenamiento.md). Encontro la fuga de la primera corrida; la regla S2+S6 sigue arriba y el registro ya no deja vigente un modelo que pierde contra ella
+- [x] **F26** · feat(models): linea base desde Gold con la validacion independiente — `evaluacion_base --fuente gold` genera [linea_base_tecnica.json](docs/evidencias/linea_base_tecnica.json) con las 30 revisiones de Wilson; `v_alerta` deja fuera la adjudicacion automatica del KPI 5
 
 *Anghelo · calidad y documentación*
 

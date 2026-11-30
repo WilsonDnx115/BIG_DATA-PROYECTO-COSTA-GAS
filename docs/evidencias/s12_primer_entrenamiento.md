@@ -1,5 +1,7 @@
 # S12 · Entrenamiento y evaluación del Random Forest en Glue (29/11/2026)
 
+> **Revisada el 29/11/2026 a las 21:35.** La precisión hacia adelante de 0.247 de esta corrida incluía una fuga: las facturas `solo_tesoreria` entraban sin el tipo de cambio de logística y el modelo las reconocía por ese faltante. La cifra vigente es la del segundo entrenamiento, con la población de logística: [s12_segundo_entrenamiento.md](s12_segundo_entrenamiento.md).
+
 Corrida `entrenar` del job `costagas-gold-conciliacion`, FLEX, G.1X × 2:
 `jr_c54db298dd3e98cb3b608898012a27ccaeb5d098b43c586fea47aff1fed614b7`, SUCCEEDED en 385 s,
 669 DPU-s. Salidas en el lago:
