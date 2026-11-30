@@ -790,6 +790,7 @@ def modo_entrenar(spark, args) -> dict:
     # y se guarda en memoria, porque la evaluación la recorre en cada mes y combinación.
     facturas = mllib.tabla_del_modelo(tabla_de_modelado(spark, args, corte)).cache()
     print(f"[entrenar] {facturas.count()} facturas con registro en logística")
+    previo = registro.vigente(base_modelo)
     r = entrenamiento.entrenar_y_registrar(facturas, corte, base=base_modelo)
     resumen.update({"estado": r["estado"], "promovido": r["promovido"]})
     if r.get("ficha"):
@@ -813,7 +814,12 @@ def modo_entrenar(spark, args) -> dict:
                 ficha["metricas"],
                 f"{registro.ruta_corrida(corte, base=base_modelo)}/metricas.json",
             )
-            lake_io.escribir_json(ficha, registro.ruta_vigente(base=base_modelo))
+            if evaluacion["usa_regla"]:
+                # Paso la validacion pero no supera a la regla hacia adelante: no queda vigente.
+                registro.revertir_promocion(previo, base=base_modelo)
+                resumen["promovido"] = False
+            else:
+                lake_io.escribir_json(ficha, registro.ruta_vigente(base=base_modelo))
         resumen["usa_regla"] = evaluacion["usa_regla"]
     else:
         evaluacion = {"estado": r["estado"], "motivo": "no hay entrenamiento evaluable al corte",

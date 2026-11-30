@@ -98,6 +98,8 @@ def borrar(destino: str) -> None:
         import awswrangler as wr  # noqa: PLC0415
 
         wr.s3.delete_objects(destino)
+    elif Path(destino).is_file():
+        Path(destino).unlink()
     elif Path(destino).exists():
         shutil.rmtree(destino)
 
