@@ -49,6 +49,26 @@ def test_la_subida_manda_el_cifrado_con_el_que_se_firma():
     assert 'CIFRADO = "AES256"' in PANEL
 
 
+def test_las_llamadas_a_las_funciones_pasan_por_portal_llamar():
+    """`Portal.llamar` agrega `x-amz-content-sha256`; sin esa cabecera CloudFront responde 403
+    y la petición ni llega a la función (ADR 0032, medido en `portal_publicado_30-11.md`).
+    Un `fetch` suelto a /api/ se saltaría el hash."""
+    app = (PORTAL / "app.js").read_text(encoding="utf-8")
+    assert "x-amz-content-sha256" in app and "hashDelCuerpo" in app
+
+    cuerpo = PANEL[PANEL.index("function pedir("):]
+    assert "window.Portal.llamar" in cuerpo
+    assert "/api/" not in PANEL, "panel.js no arma URL de funciones: las toma de config.js"
+
+
+def test_el_put_a_s3_no_lleva_el_hash_de_cloudfront():
+    """Esa petición no pasa por CloudFront: lleva su propia firma y el cifrado de la URL."""
+    subida = PANEL[PANEL.index("function subirArchivo"):PANEL.index("function alSubir")]
+
+    assert "x-amz-server-side-encryption" in subida
+    assert "x-amz-content-sha256" not in subida
+
+
 def test_la_subida_va_del_navegador_a_s3():
     """El archivo no pasa por una función: una entrega de 100 MB no cabe en una Lambda."""
     assert 'peticion.open("PUT"' in PANEL
