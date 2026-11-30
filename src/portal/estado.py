@@ -110,6 +110,60 @@ def _numero(valor):
     return valor if float(valor) == float(valor) and abs(float(valor)) != float("inf") else None
 
 
+def corridas_con_artefactos(cliente=None) -> list[str]:
+    """Carpetas `corrida=...` que de verdad tienen JSON, en orden.
+
+    S3 no tiene carpetas: al crear una por consola queda una clave vacia terminada
+    en `_$folder$`. Esa clave empieza por `corrida=` igual que la carpeta real y,
+    al ordenar, **gana**, porque `_` va despues del fin de la cadena. El portal
+    armaba la ruta con el marcador y no encontraba nada, asi que mostraba «sin
+    dato» teniendo la corrida completa al lado. Se exige el separador `/` y al
+    menos un JSON dentro.
+    """
+    reales = set()
+    for k in claves(PREFIJO_MODELOS, cliente):
+        resto = k[len(PREFIJO_MODELOS):]
+        if not resto.startswith("corrida=") or "/" not in resto:
+            continue                      # marcador de carpeta o archivo suelto
+        seg = resto.split("/", 1)[0]
+        if "$folder$" not in seg:
+            reales.add(seg)
+    return sorted(reales)
+
+
+def _metricas_de(crudo: dict | None) -> dict:
+    """`metricas.json` llega envuelto o plano; las dos formas se leen igual.
+
+    `registro.guardar` escribe la ficha entera, con las metricas bajo la clave
+    `metricas`. Cuando el modelo se promueve, el job sobrescribe el archivo con
+    las metricas solas. Si el lector esperara una sola forma, la tarjeta quedaria
+    vacia justo cuando hay un modelo en produccion.
+    """
+    if not isinstance(crudo, dict):
+        return {}
+    envuelto = crudo.get("metricas")
+    return envuelto if isinstance(envuelto, dict) else crudo
+
+
+def _es_la_promovida(vigente: dict | None, corrida: str, ficha: dict) -> bool:
+    """Que exista `vigente.json` no dice que sea **esta** corrida la promovida.
+
+    Se compara primero por la fecha de la corrida y, si la ficha no la trae, por
+    la version del modelo. Sin ninguna de las dos no se afirma: se responde que
+    no, porque anunciar en produccion un modelo que quedo descartado es peor que
+    quedarse corto.
+    """
+    if not isinstance(vigente, dict):
+        return False
+    marca = vigente.get("corrida") or vigente.get("fecha")
+    if marca:
+        return str(marca) == corrida.replace("corrida=", "")
+    version, suya = vigente.get("version"), ficha.get("version")
+    if version and suya:
+        return version == suya
+    return True        # no hay con que desmentirlo: hay modelo vigente y es la corrida mostrada
+
+
 def modelo_s12(cliente=None) -> dict:
     """Lo que dejo el ultimo `--modo entrenar`, leido de su propia corrida.
 
@@ -119,24 +173,26 @@ def modelo_s12(cliente=None) -> dict:
     sigue con la regla; el portal tiene que decir eso, no el numero del modelo
     descartado como si estuviera en produccion.
     """
-    corridas = sorted({k[len(PREFIJO_MODELOS):].split("/", 1)[0]
-                       for k in claves(PREFIJO_MODELOS, cliente)
-                       if k[len(PREFIJO_MODELOS):].startswith("corrida=")})
+    corridas = corridas_con_artefactos(cliente)
     if not corridas:
         return {"estado": "sin_entrenamiento",
-                "motivo": "no hay ninguna corrida en gold/_modelos/s12/"}
+                "motivo": "no hay ninguna corrida con artefactos en gold/_modelos/s12/"}
 
     ultima = corridas[-1]
     base = f"{PREFIJO_MODELOS}{ultima}/"
-    metricas = (_leer_json(base + "metricas.json", cliente) or {}).get("metricas", {})
+    ficha = _leer_json(base + "metricas.json", cliente) or {}
+    metricas = _metricas_de(ficha)
+    # Sin evaluacion.json la corrida existe pero no se evaluo: el estado lo dice con su
+    # nombre y las cifras salen nulas, que no es lo mismo que no haber entrenado nunca.
     evaluacion = _leer_json(base + "evaluacion.json", cliente) or {}
     acumulada = evaluacion.get("matriz_acumulada") or {}
     vigente = _leer_json(PREFIJO_MODELOS + VIGENTE, cliente)
+    promovido = _es_la_promovida(vigente, ultima, ficha)
 
     return {
         "estado": evaluacion.get("estado", "sin_evaluacion"),
         "corrida": ultima.replace("corrida=", ""),
-        "promovido": vigente is not None,
+        "promovido": promovido,
         "usa_regla": evaluacion.get("usa_regla"),
         "motivo_usa_regla": evaluacion.get("motivo_usa_regla"),
         "ventana": evaluacion.get("ventana_hacia_adelante"),
