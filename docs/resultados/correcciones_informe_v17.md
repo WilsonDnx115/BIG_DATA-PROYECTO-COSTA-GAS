@@ -1,8 +1,12 @@
 # Insumos de resultados para el informe v19
 
-**Tarea A24 · corte de evidencia: 2026-11-29 · estado: parcial.** F24 ya generó el informe v19
-con cifras medidas. Esta matriz actualiza las recomendaciones tras los PR #60–#71 y sus evidencias;
-no modifica el DOCX ni decide por sí sola qué versión se entrega.
+**Tarea A24 · corte de evidencia: 2026-11-29, segunda actualización · estado: parcial.** F24 ya
+generó el informe v19 con cifras medidas. Esta matriz actualiza las recomendaciones tras los
+PR #60–#73 y sus evidencias; no modifica el DOCX ni decide por sí sola qué versión se entrega.
+
+Lo que cambió en esta vuelta: ya se sabe **qué KPI se puede publicar y con qué etiqueta**, porque
+el [ADR 0033](../adr/0033-cobertura-de-atribucion-no-bloquea.md) resolvió el bloqueo por calidad
+que tenía en «sin dato» al KPI 4 y al KPI 5.
 
 Se usan mediciones agregadas de fuentes reales ya registradas en el repositorio. No se incluyen
 datos sintéticos, demos, identificadores de personas/unidades ni resultados inferidos. Una alerta
@@ -29,6 +33,28 @@ o discrepancia no se describe como robo confirmado.
 - **Grafana:** el PR #64 verificó que el origen Athena funciona y que el resumen muestra datos
   reales de Gold. Esto habilita capturar las páginas reales para BR18/B21; todavía hacen falta las
   capturas de evidencia ([PR #64](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/pull/64)).
+
+## Qué KPI puede entrar al informe, y con qué etiqueta (29/11)
+
+Antes de citar cualquier indicador conviene saber cuál se puede publicar. Medido sobre
+`silver/_control/` con `calidad_silver.bloqueos` y la regla del
+[ADR 0033](../adr/0033-cobertura-de-atribucion-no-bloquea.md)
+([medición](../evidencias/bloqueo_kpi_29-11.md)):
+
+| KPI | Estado | Cómo se cita en el informe |
+|---|---|---|
+| KPI 1, KPI 2 | publicado | Sin etiqueta de calidad. Su límite es otro y está más abajo: compras y ventas solo coinciden en 2020 |
+| KPI 3 | **bloqueado** | **No se publica.** `pedidos_proveedor` incumple `META_KG_EN_RANGO` (`kg_positivo` 0.2352 en PRIMAX): falta el dato, no la cobertura |
+| KPI 4 | publicado con cobertura | Siempre **con «cobertura 0.7368»** al lado de la cifra. La limita `ventas_flota_2021` |
+| KPI 5 | publicado con cobertura | Siempre **con «cobertura 0.8010»**. La limita `relacion_unidades` |
+
+Tres precisiones para quien redacte:
+
+- **La cobertura no es un margen de error.** Dice sobre qué parte del universo se calculó: el
+  26.32 % de las filas del KPI 4 no se puede atribuir a una unidad, pasa a nulo y se cuenta.
+- **Un KPI 4 sin su cobertura afirma más de lo medido.** Es la condición con la que se levantó su
+  bloqueo; publicarlo pelado revierte la decisión del ADR 0033.
+- **El KPI 3 sigue fuera.** No se sustituye con una cifra parcial ni se presenta como cero.
 
 ## Tabla 3.10 · Optimizaciones y medición
 
@@ -117,7 +143,7 @@ o discrepancia no se describe como robo confirmado.
 
 | Hipótesis | Evidencia real disponible | Redacción de cierre recomendada |
 |---|---|---|
-| H1 · Sustracción en ruta o cambio de unidad | S12 produjo 99 discrepancias estructuradas; no son casos confirmados. Las 287 filas observadas de `fact_unidad_mes` conservan el bloqueo de calidad ([`correccion_defectos_gold_2026-11-28.md`](../evidencias/correccion_defectos_gold_2026-11-28.md)). | **No concluyente.** Hay discrepancias que justifican revisión; no hay confirmación de sustracción ni una medición publicable por unidad que cierre H1. |
+| H1 · Sustracción en ruta o cambio de unidad | S12 produjo 99 discrepancias estructuradas; no son casos confirmados. Desde el [ADR 0033](../adr/0033-cobertura-de-atribucion-no-bloquea.md), `fact_unidad_mes` **sí tiene medición publicable**, con cobertura 0.7368 ([`bloqueo_kpi_29-11.md`](../evidencias/bloqueo_kpi_29-11.md)); lo que falta no es el indicador, sino la revisión que confirme un caso ([`correccion_defectos_gold_2026-11-28.md`](../evidencias/correccion_defectos_gold_2026-11-28.md)). | **No concluyente.** Hay discrepancias que justifican revisión y ya hay un indicador por unidad citable con su cobertura; no hay confirmación de sustracción, que es lo que cerraría H1. |
 | H2 · Error de registro | La evidencia S12 registra 13 filas de `pedidos_proveedor` marcadas `llave_repetida` y documenta filas sin pago/vencimiento y correcciones de fecha/llave. No cuantifica cuánto baja la discrepancia tras normalizar en el mismo universo. | **Parcialmente respaldada como causa de calidad de registro; contribución a las discrepancias no cuantificada.** No atribuirle un porcentaje. |
 | H3 · Descalibración de balanzas | No se encontró una serie de calibración enlazada con producción en la evidencia del repositorio. | **No contrastable con la entrega disponible.** No inferir un sesgo de balanza. |
 | H4 · Efecto de mercado | La corrida posterior midió 109 meses de tipo de cambio y 24 meses con 51 997 eventos GDELT; S6 tuvo 584 alertas y S10 457 IDs distintos. No hay análisis que enlace esas señales con un efecto de mercado ni datos mensuales de Facilito (404). | **Abierta.** La ingesta está medida; su efecto sobre el negocio no está demostrado y no se debe inferir correlación ni causalidad. |
@@ -138,7 +164,11 @@ Fuentes complementarias: [`kpi1_cobertura_compras_ventas.md`](../evidencias/kpi1
    pero la muestra del portal y la que espera el módulo aún difieren; Frank debe acordar un origen
    antes de que una revisión real alimente la línea base
    ([`puente_revision_documental.md`](../evidencias/puente_revision_documental.md)).
-4. Alinear el nombre A24 del `PLAN.md` con el informe v19 cuando coordinación actualice esa fila.
+4. ~~Alinear el nombre A24 del `PLAN.md` con el informe v19~~. Hecho el 29/11: la fila de A24 en
+   [`PLAN.md`](../../PLAN.md) nombra el informe v19 y enlaza este documento.
+
+La decisión sobre qué KPI se publica **ya no es una dependencia**: la cerró el ADR 0033 y su
+medición está arriba.
 
 Esta actualización solo reorganiza evidencia ya versionada en `main`; no consultó ni modificó AWS,
 no lanzó Glue y no generó datos de prueba.

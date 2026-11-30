@@ -577,7 +577,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 *Anghelo · calidad y documentación*
 
 - [x] **A23** · docs: bitacora de decisiones y riesgos al cierre
-- [ ] **A24** · docs(resultados): insumos y cierre de hipotesis para el informe v17 — matriz parcial en [correcciones_informe_v17.md](docs/resultados/correcciones_informe_v17.md); sigue abierto hasta F24, medicion posterior de W21 y revision independiente aplicable
+- [ ] **A24** · docs(resultados): insumos y cierre de hipotesis para el informe v19 — matriz en [correcciones_informe_v17.md](docs/resultados/correcciones_informe_v17.md), con el estado de publicacion de los cinco KPI y su cobertura (ADR 0033); sigue abierto hasta confirmar que el DOCX v19 conserva los limites, el efecto de mercado de H4 y la revision humana independiente
 
 *Bruno · coordinación*
 
