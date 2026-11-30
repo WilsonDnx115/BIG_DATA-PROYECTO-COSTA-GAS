@@ -682,7 +682,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "- **La variacion de stock se toma como 0** cuando la planta no mide stock fisico; `stock_es_supuesto` lo marca en `v_kpi_1` y la tabla de abajo lo muestra.\n- **La merma tecnica es 0.5 %**, referencia de mercado adoptada por el equipo ([ADR 0027](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/blob/main/docs/adr/0027-merma-tecnica-referencia-de-mercado.md)); `merma_es_supuesto` lo marca.\n- Un mes **incompleto** (`mes_completo` falso) no se compara con el umbral: falta cobertura, no es una medicion baja.\n- Un panel vacio es **sin dato**, nunca un cero medido."
+        "content": "- **La variacion de stock se toma como 0** cuando la planta no mide stock fisico; `stock_es_supuesto` lo marca en `v_kpi_1` y la tabla de abajo lo muestra.\n- **La merma tecnica es 0.5 %**, referencia de mercado adoptada por el equipo ([ADR 0027](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/blob/main/docs/adr/0027-merma-tecnica-referencia-de-mercado.md)); `merma_es_supuesto` lo marca.\n- Un mes **incompleto** (`mes_completo` falso) no se compara con el umbral: falta cobertura, no es una medicion baja.\n- Un panel vacio es **sin dato**, nunca un cero medido.\n- **Lo de unidades se publica con su cobertura**: al 29/11 el KPI 4 cubre el 73.68 % de lo atribuible, porque hay filas sin placa valida que pasan a nulo y se cuentan ([ADR 0033](https://github.com/WilsonDnx115/BIG_DATA-PROYECTO-COSTA-GAS/blob/main/docs/adr/0033-cobertura-de-atribucion-no-bloquea.md)). La cifra nunca se muestra sin esa etiqueta."
       }
     },
     {
