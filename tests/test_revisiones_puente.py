@@ -118,9 +118,41 @@ def test_un_revisor_distinto_si_pasa():
 
 
 def test_sin_sal_el_control_no_aprueba_a_ciegas(monkeypatch):
-    """Sin `SEUDONIMO_SAL` no se puede verificar al autor: falla cerrado."""
+    """Sin sal no se puede verificar al autor: falla cerrado, no aprueba."""
+    from src.common import limpieza
+
     monkeypatch.delenv("SEUDONIMO_SAL", raising=False)
+    limpieza.obtener_sal.cache_clear()
+    monkeypatch.setattr(limpieza, "obtener_sal",
+                        lambda: (_ for _ in ()).throw(RuntimeError("sin sal")))
     revisiones = pd.DataFrame([{"id_alerta": "A1", "confirmada": True,
                                 "revisor_id": "h", "evidencia_ref": "F-001"}])
     with pytest.raises(ValueError):
         evaluacion_base._revisiones(revisiones, "Frank Trelles", {"A1"})
+
+
+def test_la_sal_sale_de_ssm_cuando_no_hay_variable(monkeypatch):
+    """En AWS la sal no viaja en la plantilla: la funcion la pide a Parameter Store.
+
+    Medido el 29/11/2026: toda revision respondia «falta SEUDONIMO_SAL» porque
+    `revisor_hash` leia solo la variable de entorno, aunque el rol ya tenia
+    `ssm:GetParameter` sobre el parametro.
+    """
+    from src.common import limpieza
+
+    monkeypatch.delenv("SEUDONIMO_SAL", raising=False)
+    limpieza.obtener_sal.cache_clear()
+    monkeypatch.setattr(limpieza, "obtener_sal", lambda: "sal-de-ssm")
+    assert revision.revisor_hash("wilson") == revision.revisor_hash("wilson", "sal-de-ssm")
+
+
+def test_sin_sal_en_ningun_lado_la_revision_no_se_guarda(monkeypatch):
+    """Falla cerrado: antes que guardar al revisor en claro, no se guarda nada."""
+    from src.common import limpieza
+
+    monkeypatch.delenv("SEUDONIMO_SAL", raising=False)
+    limpieza.obtener_sal.cache_clear()
+    monkeypatch.setattr(limpieza, "obtener_sal",
+                        lambda: (_ for _ in ()).throw(RuntimeError("sin sal")))
+    with pytest.raises(ValueError, match="SEUDONIMO_SAL"):
+        revision.validar(_cuerpo(), "wilson")
