@@ -1,34 +1,100 @@
 {
-    "paquete": "WP 0.8",
-    "estado": "pendiente_datos_reales_y_validacion_documental",
-    "tipo_datos": null,
-    "metricas": {
-        "precision@20_documental": null,
-        "tasa_base_control_aleatorio": null,
-        "recuperacion_casos_conocidos": null,
-        "pct_kg_cubiertos": null,
-        "alertas_por_mes": null
+  "paquete": "WP 0.8",
+  "tipo_datos": "reales",
+  "fuente": "gold",
+  "estado": "calculado_pendiente_validacion",
+  "entradas": {
+    "fact_alerta": 1271,
+    "revision_alerta": 65,
+    "revisiones_independientes": 30,
+    "adjudicacion_automatica_excluida": 30,
+    "ids_revisados_que_no_existen_en_fact_alerta": [
+      "b985b5ae70c12cec3c89890"
+    ]
+  },
+  "metricas": {
+    "precision@20_documental": null,
+    "tasa_base_control_aleatorio": null,
+    "recuperacion_casos_conocidos": null,
+    "casos_conocidos": null,
+    "pct_kg_cubiertos": null,
+    "kg_diferencia_total_atribuible": null,
+    "alertas_total": 1271,
+    "top_disponibles": 20,
+    "top_revisadas": 1,
+    "control_disponible": 10,
+    "control_revisadas": 0,
+    "revisadas_total": 14,
+    "confirmadas_total": 1,
+    "alertas_por_mes": {
+      "2023-01": 76,
+      "2022-04": 41,
+      "2022-08": 38,
+      "2022-10": 30,
+      "2023-04": 47,
+      "2018-10": 31,
+      "2022-06": 38,
+      "2022-11": 39,
+      "2023-05": 59,
+      "2022-03": 42,
+      "2023-02": 76,
+      "2021-02": 55,
+      "2022-05": 27,
+      "2023-06": 77,
+      "2020-05": 406,
+      "2023-03": 64,
+      "2023-07": 4,
+      "2020-03": 2,
+      "2022-09": 41,
+      "2022-12": 2,
+      "2022-07": 31,
+      "2020-12": 15,
+      "2022-02": 30
     },
-    "modelo": {
-        "variable": "log(S/ combustible por tonelada), por rol",
-        "unidad_mes_evaluadas": null,
-        "alertas_mad": null
-    },
-    "bloqueos": [
-        "silver/compras_glp",
-        "silver/unidades",
-        "gold/fact_unidad_mes",
-        "silver/produccion_diaria",
-        "contraste documental por revisor distinto del autor",
-        "catálogo documentado de casos conocidos",
-        "diferencias de kg atribuibles y trazables"
-    ],
-    "referencias_informe_v6_no_resultados": {
-        "unidad_mes_2020": 82,
-        "alertas_mad_2020": 0,
-        "sobrecobros_F08": 10,
-        "SCOP_corregidos_F04": 4,
-        "casos_S12_WP_0_11": 77
-    },
-    "nota": "Plantilla de estado, no resultado medido. Las tablas sintéticas v2 no sustituyen las fuentes reales. Las pruebas generan resultados únicamente en temporales."
+    "alertas_por_mes_media": 55.26086956521739,
+    "alertas_por_mes_max": 406,
+    "nota": "Métricas documentales requieren revisión independiente; no se usan etiquetas débiles S1/S8. Cobertura de kg requiere casos atribuibles, no volumen de operación.",
+    "muestra_aleatoria_revisada": {
+      "revisadas": 29,
+      "decididas": 13,
+      "confirmadas": 1,
+      "descartadas": 12,
+      "sin_concluir": 16,
+      "confirmadas_sobre_decididas": 0.07692307692307693,
+      "origen": "costagas_gold.v_revision_ciega: alertas pendientes en orden aleatorio por semana ISO, sin puntaje ni grado"
+    }
+  },
+  "causas_null": {
+    "precision@20_documental": "1 de las 20 alertas del top tienen decisión independiente",
+    "tasa_base_control_aleatorio": "0 de las 10 alertas del control de esta muestra tienen decisión independiente",
+    "recuperacion_casos_conocidos": "sin catálogo de casos conocidos firmado por un revisor independiente",
+    "pct_kg_cubiertos": "sin diferencias atribuibles firmadas por un revisor independiente"
+  },
+  "senales": {
+    "S10": 457,
+    "S11": 31,
+    "S12": 99,
+    "S2": 17,
+    "S3": 79,
+    "S5": 4,
+    "S6": 584
+  },
+  "muestra_revision": {
+    "archivo": "expedientes_revision.csv",
+    "top": 20,
+    "aleatorias": 10,
+    "semilla": 42,
+    "regla": "priorizar (grado, percentil del puntaje dentro de la señal, fecha) y muestra_ciega; el archivo no dice cuáles son del top"
+  },
+  "autor_modelo_verificado_por_hash": true,
+  "metas_referencia_no_resultados": {
+    "precision_documental": 0.4,
+    "recuperacion_casos": 0.7,
+    "pct_kg_cubiertos": 0.5,
+    "alertas_por_mes": 20
+  },
+  "consultas": {
+    "alertas": "SELECT id_alerta, senal, resolucion, fecha, unidad_id, rol, factura_id, codigo_scop, kg, motivo, fuentes, puntaje, grado_evidencia, anio, mes FROM costagas_gold.fact_alerta",
+    "revisiones": "SELECT id_alerta, estado, evidencia_ref, revisor_hash, revisado_en FROM costagas_gold.revision_alerta"
+  }
 }
