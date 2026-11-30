@@ -43,6 +43,8 @@ VARIABLES_CON_FALTANTES = ("usd_kg_vs_mediana", "desvio_tc", "ratio_carga_capaci
 VARIABLES_NUMERICAS = ("kg", "usd_kg_vs_mediana", "desvio_tc", "flag_scop_duplicado",
                        "ratio_carga_capacidad", "mes", "tasa_discrepancia_serie", "n_previas_serie")
 CENTINELA = -1.0
+# Las calcula `agregar_historial` sobre modelo_factura; no son columnas de la tabla Gold.
+VARIABLES_HISTORIAL = ("tasa_discrepancia_serie", "n_previas_serie")
 
 
 def columnas_de_entrada() -> list[str]:
@@ -113,7 +115,7 @@ def preparar_variables(df):
 
     salida = df.filter(F.col("kg").isNotNull())
     # Sin historial calculado (`agregar_historial` no corrió) la serie cuenta como desconocida.
-    for v in ("tasa_discrepancia_serie", "n_previas_serie"):
+    for v in VARIABLES_HISTORIAL:
         if v not in salida.columns:
             salida = salida.withColumn(v, F.lit(None).cast("double"))
     salida = salida.withColumn("n_previas_serie", F.coalesce(F.col("n_previas_serie").cast("double"),
