@@ -490,6 +490,9 @@ def paso_modelo_s12(spark, args, facturas=None, fecha_corte: str | None = None) 
     # una factura. Puntuarla sin colapsar causa varias filas S12 con ids distintos,
     # que el MERGE por id_alerta no elimina.
     base = deduplicar_facturas(base)
+    # Misma población y mismas variables que en el entrenamiento: solo las facturas que llegan
+    # a logística, con el historial de su serie a la fecha de cada una.
+    base = mllib.tabla_del_modelo(base)
     puntuadas = mllib.puntuar_s12(base, PipelineModel.load(ficha["ruta"]), ficha["umbral"],
                                   ficha["version"])
     alertas = mllib.alertas_s12(puntuadas, base)
@@ -781,7 +784,12 @@ def modo_entrenar(spark, args) -> dict:
     resumen = _pendiente("entrenar")
     corte = dt.date.today().isoformat()
     base_modelo = registro.ruta_base(lake_uri=args.lake_uri)
-    facturas = tabla_de_modelado(spark, args, corte)
+    from src.models import mllib  # noqa: PLC0415
+
+    # Población del modelo y historial de la serie (mllib.tabla_del_modelo): se calcula una vez
+    # y se guarda en memoria, porque la evaluación la recorre en cada mes y combinación.
+    facturas = mllib.tabla_del_modelo(tabla_de_modelado(spark, args, corte)).cache()
+    print(f"[entrenar] {facturas.count()} facturas con registro en logística")
     r = entrenamiento.entrenar_y_registrar(facturas, corte, base=base_modelo)
     resumen.update({"estado": r["estado"], "promovido": r["promovido"]})
     if r.get("ficha"):

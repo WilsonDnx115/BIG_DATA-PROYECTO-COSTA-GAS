@@ -283,7 +283,10 @@ def test_s12_puntua_facturas_deduplicadas(monkeypatch):
     monkeypatch.setattr(registro, "vigente", lambda: {"ruta": "modelo", "umbral": 0.5,
                                                        "version": "s12-test", "metricas": {}})
     monkeypatch.setattr(PipelineModel, "load", staticmethod(lambda _ruta: "pipeline"))
+    del_modelo = object()
     monkeypatch.setattr(gold_job, "deduplicar_facturas", lambda df: deduplicada if df is original else df)
+    # La población y el historial se arman sobre la tabla ya deduplicada (mllib.tabla_del_modelo).
+    monkeypatch.setattr(mllib, "tabla_del_modelo", lambda df: del_modelo if df is deduplicada else df)
     monkeypatch.setattr(mllib, "puntuar_s12",
                         lambda df, *_a: capturado.update(entrada_puntuacion=df) or puntuadas)
     monkeypatch.setattr(mllib, "alertas_s12",
@@ -293,7 +296,7 @@ def test_s12_puntua_facturas_deduplicadas(monkeypatch):
     r = gold_job.paso_modelo_s12(object(), object(), facturas=original)
 
     assert r["tabla"] == "tabla"
-    assert capturado == {"entrada_puntuacion": deduplicada, "entrada_alertas": deduplicada}
+    assert capturado == {"entrada_puntuacion": del_modelo, "entrada_alertas": del_modelo}
 
 
 FILAS_COMPRAS_WR06 = [

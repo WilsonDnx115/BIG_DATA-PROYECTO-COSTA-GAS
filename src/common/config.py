@@ -116,6 +116,11 @@ MESES_VALIDACION = _env_int("MESES_VALIDACION", 2)
 META_PRECISION = _env_float("META_PRECISION", 0.70)          # precisión de la clase positiva
 META_AUC = _env_float("META_AUC", 0.70)
 RECALL_MIN_RETADOR = _env_float("RECALL_MIN_RETADOR", 0.50)  # el retador no reemplaza al vigente por debajo
+# Facturas de mayor probabilidad que control interno revisa cada mes antes de pagar. Con unas 29
+# facturas de logística al mes en la evaluación hacia adelante (347 en 12 meses), 5 son la sexta
+# parte, la carga que la Tabla 4.8e asigna al punto de control de pagos. Se reporta la precisión
+# en ese top junto a la del umbral (informe v20, Tabla 4.7a).
+TOP_FACTURAS_MES = _env_int("TOP_FACTURAS_MES", 5)
 REVISIONES_REENTRENO = _env_int("REVISIONES_REENTRENO", 20)  # revisiones nuevas que adelantan el reentrenamiento
 RF_ARBOLES = _env_int("RF_ARBOLES", 100)
 RF_PROFUNDIDAD = _env_int("RF_PROFUNDIDAD", 6)

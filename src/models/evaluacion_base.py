@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -201,6 +202,132 @@ def ejecutar(tablas: dict, tipo_datos: str, destino: Path, revisiones=None, auto
     return resultado
 
 
+# --- Datos reales en Gold (29/11/2026) --------------------------------------------------
+# La vía de Silver de arriba lee las interfaces del WP 0.8 (silver/compras_glp, silver/unidades),
+# que el lago desplegado no tiene: las señales reales las calcula el job de Gold en fact_alerta.
+# Esta vía toma esas alertas y las revisiones del portal y aplica las mismas funciones
+# (priorizar, muestra_ciega, metricas), así la muestra y las métricas tienen un solo origen.
+CONSULTA_ALERTAS = ('SELECT id_alerta, senal, resolucion, fecha, unidad_id, rol, factura_id, codigo_scop, kg, '
+                    'motivo, fuentes, puntaje, grado_evidencia, anio, mes FROM costagas_gold.fact_alerta')
+CONSULTA_REVISIONES = ('SELECT id_alerta, estado, evidencia_ref, revisor_hash, revisado_en '
+                       'FROM costagas_gold.revision_alerta')
+# Identificador de la adjudicación automática por contraste de registros
+# (sql/athena/queries/revision_por_contraste.sql): no es una persona y no cuenta como revisión
+# independiente.
+ADJUDICACION_POR_CONTRASTE = hashlib.sha256(b'contraste-registros-2026-11-29').hexdigest()
+# Columnas de la muestra que se versiona: sin unidad_id ni rol, que identifican la placa.
+CAMPOS_MUESTRA_PUBLICA = ['id_alerta', 'senal', 'resolucion', 'fecha', 'factura_id', 'codigo_scop',
+                          'kg', 'motivo']
+
+
+def revisiones_independientes(revision_alerta: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Revisiones del portal en el formato de `--revisiones`, sin la adjudicación automática."""
+    from src.models import revisiones_csv  # noqa: PLC0415
+
+    automatica = revision_alerta.revisor_hash.astype(str).str.casefold().eq(ADJUDICACION_POR_CONTRASTE)
+    return revisiones_csv.convertir(revision_alerta.loc[~automatica]), int(automatica.sum())
+
+
+def muestra_aleatoria_revisada(revisiones: pd.DataFrame, ids_top) -> dict:
+    """Lo que decidió el revisor independiente fuera del top, en la lista aleatoria de v_revision_ciega.
+
+    `sin_concluir` (confirmada nula) se cuenta aparte y no entra en la proporción.
+    """
+    fuera = revisiones.loc[~revisiones.id_alerta.isin(set(ids_top))]
+    decididas = fuera.loc[fuera.confirmada.notna()]
+    confirmadas = int(decididas.confirmada.astype(float).sum()) if len(decididas) else 0
+    return {'revisadas': len(fuera), 'decididas': len(decididas), 'confirmadas': confirmadas,
+            'descartadas': len(decididas) - confirmadas, 'sin_concluir': len(fuera) - len(decididas),
+            'confirmadas_sobre_decididas': confirmadas / len(decididas) if len(decididas) else None,
+            'origen': 'costagas_gold.v_revision_ciega: alertas pendientes en orden aleatorio por semana ISO, '
+                      'sin puntaje ni grado'}
+
+
+def ejecutar_gold(alertas: pd.DataFrame, revision_alerta: pd.DataFrame, sal: str, destino: Path,
+                  autor_modelo: str) -> dict:
+    """Línea base con las alertas de fact_alerta y las revisiones de revision_alerta.
+
+    `autor_modelo` es el usuario del portal que entrenó el modelo: el portal guarda el hash de
+    ese usuario con la sal de Parameter Store, así que el control compara contra ese hash.
+    """
+    from src.portal.revision import revisor_hash  # noqa: PLC0415
+
+    if not autor_modelo.strip() or not sal:
+        raise ValueError('Sin autor del modelo o sin sal no se puede verificar la independencia')
+    alertas = alertas.copy()
+    alertas['fecha'] = pd.to_datetime(alertas.fecha)
+    alertas['anio'] = alertas.anio.astype(int)
+    alertas['mes'] = alertas.mes.astype(int)
+    revisiones, excluidas = revisiones_independientes(revision_alerta)
+    # Un id que no está en fact_alerta no es una revisión de ninguna alerta (el portal valida el
+    # formato, no la existencia): se excluye y se declara, en vez de abortar el lote entero.
+    inexistentes = sorted(set(revisiones.id_alerta) - set(alertas.id_alerta))
+    revisiones = revisiones.loc[~revisiones.id_alerta.isin(inexistentes)].reset_index(drop=True)
+    autor = revisor_hash(autor_modelo.strip(), sal=sal).casefold()
+    terminadas = revisiones.loc[revisiones.confirmada.notna()]
+    if terminadas.revisor_id.str.casefold().eq(autor).any():
+        raise ValueError('Toda decisión requiere revisor distinto del autor y referencia de evidencia')
+    top = priorizar(alertas)
+    ciega, azar = muestra_ciega(alertas, top)
+    periodos = alertas[['anio', 'mes']].drop_duplicates()
+    m = metricas(alertas, top, azar, periodos, revisiones, autor_modelo)
+    m['muestra_aleatoria_revisada'] = muestra_aleatoria_revisada(revisiones, top.id_alerta)
+    clave_p = f'precision@{config.TOP_K}_documental'
+    causas = {
+        clave_p: None if m[clave_p] is not None else
+        f'{m["top_revisadas"]} de las {m["top_disponibles"]} alertas del top tienen decisión independiente',
+        'tasa_base_control_aleatorio': None if m['tasa_base_control_aleatorio'] is not None else
+        f'{m["control_revisadas"]} de las {m["control_disponible"]} alertas del control de esta muestra '
+        'tienen decisión independiente',
+        'recuperacion_casos_conocidos': 'sin catálogo de casos conocidos firmado por un revisor independiente',
+        'pct_kg_cubiertos': 'sin diferencias atribuibles firmadas por un revisor independiente',
+    }
+    resultado = {
+        'paquete': 'WP 0.8', 'tipo_datos': 'reales', 'fuente': 'gold',
+        'estado': 'calculado_pendiente_validacion' if any(
+            m[x] is None for x in (clave_p, 'tasa_base_control_aleatorio', 'recuperacion_casos_conocidos',
+                                   'pct_kg_cubiertos')) else 'medido_con_evidencia_documental',
+        'entradas': {'fact_alerta': len(alertas), 'revision_alerta': len(revision_alerta),
+                     'revisiones_independientes': len(revisiones),
+                     'adjudicacion_automatica_excluida': excluidas,
+                     'ids_revisados_que_no_existen_en_fact_alerta': inexistentes},
+        'metricas': m, 'causas_null': {k: v for k, v in causas.items() if v},
+        'senales': {str(k): int(v) for k, v in alertas.groupby('senal').id_alerta.nunique().items()},
+        'muestra_revision': {'archivo': 'expedientes_revision.csv', 'top': len(top), 'aleatorias': len(azar),
+                             'semilla': config.SEMILLA,
+                             'regla': 'priorizar (grado, percentil del puntaje dentro de la señal, fecha) y '
+                                      'muestra_ciega; el archivo no dice cuáles son del top'},
+        'autor_modelo_verificado_por_hash': True,
+        'metas_referencia_no_resultados': {'precision_documental': config.META_PRECISION_DOCUMENTAL,
+                                          'recuperacion_casos': config.META_RECUPERACION_CASOS,
+                                          'pct_kg_cubiertos': config.META_KG_CUBIERTOS,
+                                          'alertas_por_mes': config.META_ALERTAS_MES},
+        'consultas': {'alertas': CONSULTA_ALERTAS, 'revisiones': CONSULTA_REVISIONES},
+    }
+    texto = json.dumps(resultado, ensure_ascii=False, indent=2, allow_nan=False, default=str)
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    publica = ciega[[c for c in CAMPOS_MUESTRA_PUBLICA if c in ciega.columns]].copy()
+    publica['fecha'] = pd.to_datetime(publica.fecha).dt.date
+    publica.to_csv(destino / 'expedientes_revision.csv', index=False)
+    (destino / 'linea_base_tecnica.json').write_text(texto + '\n', encoding='utf-8')
+    return resultado
+
+
+def _leer_gold() -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """fact_alerta y revision_alerta por Athena, y la sal de Parameter Store (la del portal)."""
+    import awswrangler as wr  # noqa: PLC0415
+    import boto3  # noqa: PLC0415
+
+    def leer(sql):
+        return wr.athena.read_sql_query(sql, database='costagas_gold', workgroup=config.ATHENA_WORKGROUP,
+                                        ctas_approach=False)
+
+    sal = boto3.client('ssm', region_name=config.AWS_REGION).get_parameter(
+        Name=config.SSM_SAL, WithDecryption=True)['Parameter']['Value']
+    return leer(CONSULTA_ALERTAS), leer(CONSULTA_REVISIONES), sal
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--tipo-datos', required=True, choices=['reales', 'muestra_enmascarada', 'prueba'])
@@ -209,7 +336,18 @@ if __name__ == '__main__':
     ap.add_argument('--casos', type=Path)
     ap.add_argument('--diferencias', type=Path)
     ap.add_argument('--autor-modelo', default='')
+    ap.add_argument('--fuente', choices=['silver', 'gold'], default='silver',
+                    help='gold: fact_alerta y revision_alerta del lago desplegado, por Athena')
     a = ap.parse_args()
+    if a.fuente == 'gold':
+        if a.tipo_datos != 'reales':
+            ap.exit(2, 'La fuente gold solo existe con datos reales\n')
+        try:
+            r = ejecutar_gold(*_leer_gold(), a.salida or config.RAIZ_REPO / 'docs/evidencias', a.autor_modelo)
+        except ValueError as exc:
+            ap.exit(2, f'WP 0.8 pendiente: {exc}\n')
+        print(f'WP 0.8: {r["estado"]}; {r["entradas"]["revisiones_independientes"]} revisiones independientes')
+        raise SystemExit(0)
     salida = a.salida or config.RAIZ_REPO / ('.build/wp-0.8' if a.tipo_datos == 'prueba' else 'docs/evidencias')
     try:
         tablas = leer_entradas()

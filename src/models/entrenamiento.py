@@ -68,6 +68,9 @@ def evaluar_modelos(modelo_factura, alertas_regla: pd.DataFrame | None = None) -
         return sum(v * n for v, n in pares) / denominador if denominador else None
 
     supera = (comparacion or {}).get("modelo_supera_a_la_regla")
+    evaluados = mensual[mensual["estado"] == "evaluado"] if "estado" in mensual else mensual.iloc[0:0]
+    top_k = int(evaluados["top_k"].sum()) if "top_k" in evaluados else 0
+    tp_top = int(evaluados["tp_top_k"].sum()) if "tp_top_k" in evaluados else 0
     return {
         "estado": "evaluado" if acumulado["meses_evaluados"] else "sin_meses_evaluables",
         "evaluacion_2022_2023": inicial,
@@ -77,6 +80,9 @@ def evaluar_modelos(modelo_factura, alertas_regla: pd.DataFrame | None = None) -
         "pr_auc_mllib_ponderada": promedio_ponderado("pr_auc_mllib"),
         "precision_promedio_ponderada": promedio_ponderado("precision_promedio"),
         "resultados_mensuales": mensual.to_dict("records"),
+        # Las TOP_FACTURAS_MES de mayor probabilidad de cada mes evaluado, sin umbral.
+        "top_mensual": {"facturas_por_mes": config.TOP_FACTURAS_MES, "revisadas": top_k,
+                        "aciertos": tp_top, "precision": tp_top / top_k if top_k else None},
         "usa_regla": supera is not True,
         "motivo_usa_regla": ("RF no supera la precisión de S2+S6 o la comparación no es evaluable"
                              if supera is not True else None),

@@ -98,8 +98,11 @@ def test_sirve_al_clasificador_y_a_la_vista_del_kpi3(sp):
     t = modelo_factura.construir(compras, sp(tesoreria()), "2022-07-31")
     assert t.columns == modelo_factura.COLUMNAS
     assert set(COLUMNAS_GOLD["modelo_factura"]) <= set(t.columns)
-    necesarias = set(mllib.VARIABLES_NUMERICAS) | {"proveedor_id", "etiqueta_s12", "madura"}
+    # El historial de la serie no es columna de Gold: lo agrega mllib.tabla_del_modelo.
+    necesarias = (set(mllib.VARIABLES_NUMERICAS) - set(mllib.VARIABLES_HISTORIAL)) | {
+        "proveedor_id", "etiqueta_s12", "madura"}
     assert necesarias <= set(t.columns)
+    assert set(mllib.VARIABLES_HISTORIAL) <= set(mllib.tabla_del_modelo(t).columns)
     entrenamiento = mllib.conjunto_de_entrenamiento(t)
     assert entrenamiento.count() == 4                                     # maduras y con etiqueta
 
