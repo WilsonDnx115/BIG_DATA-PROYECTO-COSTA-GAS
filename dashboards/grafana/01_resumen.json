@@ -690,7 +690,7 @@
       "id": 7,
       "type": "stat",
       "title": "KPI 5 · Confirmación documental",
-      "description": "Alertas confirmadas / alertas revisadas en la validación documental ciega (v_alerta y revision_alerta). Mensual. Una alerta no es un robo confirmado. Responsable: control interno (Tabla 4.10).",
+      "description": "Alertas confirmadas / alertas revisadas en la validación documental independiente (v_alerta y revision_alerta). Mensual. Una alerta no es un robo confirmado. Responsable: control interno (Tabla 4.10).",
       "gridPos": {
         "x": 16,
         "y": 6,
@@ -736,14 +736,14 @@
         "defaults": {
           "unit": "percentunit",
           "decimals": 2,
-          "noValue": "0 revisiones registradas · requiere revisión ciega",
+          "noValue": "0 revisiones registradas · requiere validación documental independiente",
           "mappings": [
             {
               "type": "special",
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "0 revisiones registradas · requiere revisión ciega",
+                  "text": "0 revisiones registradas · requiere validación documental independiente",
                   "color": "text"
                 }
               }
@@ -1534,6 +1534,17 @@
                         "text": "incumple",
                         "color": "red",
                         "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "sin meta",
+                        "color": "text",
+                        "index": 2
                       }
                     }
                   }

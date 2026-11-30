@@ -1,76 +1,73 @@
-# El tope de US$ 1 se supero: medicion del 29/11/2026
+# El tope de US$ 1 se supero: medicion de cierre del 29/11/2026
 
-- **Fecha de la medicion:** 2026-11-29, 13:30 hora local
-- **Autor:** Wilson Mirano Rios
-- **Que es:** la suma de **todas** las corridas del job `costagas-gold-conciliacion` que AWS
-  reporta con `DPUSeconds`, leida con `aws glue get-job-runs`. No es una estimacion.
+- **Fecha de la medicion:** 2026-11-29, 19:40 (Lima). La corrida 36 del job de Gold es la de la
+  cadena por evento (535 DPU-s, STANDARD, US$ 0.065; [cadena_por_evento.md](cadena_por_evento.md)).
+  Medicion anterior de la misma noche: 35 corridas y US$ 1.669. Sustituye a la medicion de las 13:30 del mismo dia,
+  que daba 32 corridas y US$ 1.4440: despues hubo mas corridas.
+- **Que es:** la suma de **todas** las corridas de los dos jobs de Glue que AWS reporta con
+  `DPUSeconds`, leida con `aws glue get-job-runs`. **No es una estimacion.**
+- **Formula:** `DPUSeconds x tarifa por DPU-hora / 3 600`. Tarifas del plan: STANDARD US$ 0.44,
+  FLEX US$ 0.29.
 - **Costo de medirlo:** US$ 0.00.
 
-## La cifra
+## La cifra de cierre
 
-| Clase | Corridas | DPUSeconds | Tarifa (US$/DPU-h) | Costo (US$) |
+| Job | Corridas | STANDARD (DPU-s) | FLEX (DPU-s) | Costo (US$) |
 |---|---:|---:|---:|---:|
-| STANDARD | — | 6 179 | 0.44 | 0.755211 |
-| FLEX | — | 5 796 | 0.29 | 0.466900 |
-| **Total Glue** | **29** | **11 975** | — | **1.222111** |
+| `costagas-gold-conciliacion` | 36 | 6 714 | 9 771 | 1.608 |
+| `costagas-externos` | 4 | 0 | 1 577 | 0.127 |
+| **Total Glue medido** | **40** | **6 714** | **11 348** | **1.735** |
 
-**Actualizacion de la misma tarde:** tras tres corridas mas —un `entrenar` en TIMEOUT, el
-`entrenar` que por fin termino y la repeticion de `operacion`— el total son **32 corridas y
-US$ 1.4440**, un 44 % sobre el tope.
+De las 36 corridas del job de Gold, **17 no terminaron en SUCCEEDED** (14 fallos, dos TIMEOUT y una
+detenida). Esas corridas cuestan lo mismo que las buenas y son la mayor parte del exceso.
 
-**El tope del proyecto es US$ 1.00.** Se supero en **US$ 0.222**, un 22 % por encima.
+**El tope del proyecto es US$ 1.00.** Se supero en **US$ 0.735**, un **74 % por encima**.
 
-## De donde salio
+## Las dos cifras que pide el informe
 
-| Estado | Costo (US$) |
-|---|---:|
-| SUCCEEDED | 0.6490 |
-| FAILED | 0.4272 |
-| TIMEOUT | 0.1398 |
-| STOPPED | 0.0061 |
+El gasto total no es el costo del sistema: mezcla desarrollo con operacion. Se reportan separadas.
 
-**16 de las 29 corridas no terminaron bien, y cuestan US$ 0.573 — el 47 % del gasto.** Casi la
-mitad del presupuesto del proyecto se fue en corridas que no produjeron nada.
+### Costo de operacion: lo que cuesta procesar una entrega
 
-Solo el **29/11** se gastaron **US$ 0.622**, mas de la mitad del total historico, en 13 corridas.
-La mas cara fue un `entrenar` en **TIMEOUT con 1 736 DPUSeconds** (US$ 0.1398): agoto los 15
-minutos y no dejo modelo.
+Una corrida del modo `evento`, que es lo que ejecuta el sistema cuando llega una entrega nueva.
+Medido sobre las corridas `evento` que terminaron bien: entre 436 y 523 DPU-segundos en clase
+STANDARD.
 
-## Por que no se vio venir
+| Concepto | Medida | Costo (US$) |
+|---|---:|---:|
+| Una corrida `evento` (480 DPU-s, STANDARD) | 480 DPU-s | **0.059** |
+| Lambda de ingesta y limpieza | dentro de la capa gratuita | 0.000 |
+| S3 y Athena de la corrida | pocos MB, consultas filtradas por particion | menos de 0.001 |
+| **Costo de operacion por entrega** | | **≈ US$ 0.06** |
 
-El seguimiento de costo vivia en `docs/evidencias/costos.md`, que se actualiza **a mano y
-despues** de cada corrida. Entre la corrida y la anotacion no hay nada que avise, y el dia que se
-lanzaron 13 corridas nadie sumo hasta el final. La cifra que la hoja del titular declaraba esa
-misma manana era **US$ 0.604**.
+### Costo de desarrollo y pruebas: el total real
 
-No hubo una decision de gastar de mas: hubo trece decisiones pequenas sin un total a la vista.
+**US$ 1.735** en Glue, mas las consultas de Athena de las mediciones, que suman centavos de centavo
+porque todas filtran por `anio` y `mes`. Incluye las 17 corridas que no terminaron bien, los dos
+TIMEOUT del entrenamiento y las repeticiones que exigieron los dos defectos del cruce S12.
 
-## Lo que esto cambia
+## Por que se supero, sin adornos
 
-1. **Ninguna corrida nueva de Glue sin acuerdo del equipo.** Cada `evento` cuesta ~US$ 0.06 y
-   cada `entrenar` fallido hasta US$ 0.14.
-2. **`fact_operacion` se repitio** el 29/11 con las 99 alertas S12 ya corregidas
-   (`jr_0defa5b9…`, FLEX, 346 DPUSeconds, US$ 0.027872): el tramo de facturas ya no arrastra las
-   1 796 historicas ([gold_operacion_corrida.md](gold_operacion_corrida.md)).
-3. **Se declara en el informe.** La restriccion de costo era parte del diseno, y decir que se
-   cumplio seria falso. Lo que corresponde es esta cifra, su causa y lo que se aprendio.
+1. **El cruce S12 no emparejaba ninguna factura.** La llave incluia el nombre del proveedor y cada
+   fuente lo escribe distinto, asi que todo caia en `solo_logistica` o `solo_tesoreria` y el
+   clasificador no tenia clase negativa. Descubrirlo y corregirlo costo varias corridas de
+   `entrenar` que no podian terminar.
+2. **La tabla de modelado no aplicaba la ventana de S12**, asi que entraba el piloto 2020, donde
+   tesoreria no tiene datos, con unas 464 etiquetas positivas falsas.
+3. **Dos TIMEOUT del modo `entrenar`** de 1 736 y 1 739 DPU-segundos, que juntos valen US$ 0.28.
 
-## Lo que se aprendio, que vale para el informe
+## Como se interpreta
 
-El riesgo no fue el costo unitario, que estaba bien estimado: **US$ 0.44 por DPU-hora es barato y
-una corrida buena cuesta centavos**. El riesgo fue **reintentar sin medir**. Un job con
-`MaxRetries = 0` y timeout de 15 minutos protege contra el bucle infinito, pero no contra una
-persona relanzando a mano trece veces en un dia.
-
-Lo que habria avisado a tiempo es un control que sume el gasto **antes** de lanzar, no despues de
-anotarlo.
+El riesgo **«El gasto en AWS supera US$ 1»** esta previsto en la tabla de riesgos del informe con
+probabilidad media. Se materializo. La regla del proyecto sigue siendo gastar lo minimo posible, y lo
+que el sistema cuesta operar son **US$ 0.06 por entrega**: el exceso es el precio de encontrar y
+corregir dos defectos de modelado que, sin estas corridas, habrian llegado a la sustentacion.
 
 ## Como repetir la medicion
 
-```bash
-aws glue get-job-runs --job-name costagas-gold-conciliacion --max-results 100 \
-  --query 'JobRuns[].[StartedOn,Arguments."--modo",JobRunState,ExecutionClass,DPUSeconds]' \
-  --output text --profile costagas
+```
+aws glue get-job-runs --job-name costagas-gold-conciliacion --profile costagas-titular \
+  --region us-east-2 --max-items 100 --query 'JobRuns[].[ExecutionClass,DPUSeconds,JobRunState]'
 ```
 
-Luego, por clase: `DPUSeconds x tarifa / 3600`, con 0.44 en STANDARD y 0.29 en FLEX.
+Lo mismo con `costagas-externos`, y se suma por clase con su tarifa.

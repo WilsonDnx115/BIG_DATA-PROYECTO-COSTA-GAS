@@ -12,7 +12,7 @@ Cada página se versiona como un JSON exportado de Grafana en esta carpeta.
 | `03_bandeja.json` | Bandeja de alertas | B05 | en el repositorio |
 | `04_mercado.json` | Mercado | B06 | en el repositorio; `mercado_mes` está vacía hasta que corran los extractores, así que sus paneles muestran «sin dato» |
 | `05_semaforo.json` | Semáforo de unidades | B07 | en el repositorio |
-| `06_revision_ciega.json` | Revisión ciega | B09 | en el repositorio; se llena cuando haya alertas del mes elegido |
+| `06_revision_ciega.json` | Validación documental independiente | B09 | en el repositorio; se llena cuando haya alertas del mes elegido |
 
 **Las seis consultas se corrieron en Athena el 28/11/2026** y su dato escaneado está en
 [`docs/evidencias/consultas_tablero_medidas.md`](../../docs/evidencias/consultas_tablero_medidas.md);
@@ -115,8 +115,8 @@ por consulta (a US$ 5 por TB, menos de US$ 0.005).
 ## Datos personales
 
 El tablero solo muestra identificadores seudonimizados (por ejemplo, `placa_norm` o los hash de
-conductor y cliente). Nunca nombres, DNI ni RUC de personas naturales. La página de revisión ciega
-no muestra probabilidad, puntaje ni grado de evidencia.
+conductor y cliente). Nunca nombres, DNI ni RUC de personas naturales. La página de validación documental
+independiente no muestra probabilidad, puntaje ni grado de evidencia.
 
 ## Cómo importar una página
 

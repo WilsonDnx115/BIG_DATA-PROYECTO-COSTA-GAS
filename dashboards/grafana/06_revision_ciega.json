@@ -1,5 +1,5 @@
 {
-  "title": "Costa Gas · Revision ciega",
+  "title": "Costa Gas · Validacion documental independiente",
   "uid": "costagas-revision-ciega",
   "description": "Alertas pendientes en orden aleatorio por semana, sin probabilidad, puntaje, grado de evidencia ni revisiones anteriores (Tabla 4.11; vista v_revision_ciega). El orden y las ausencias son el metodo.",
   "tags": [
@@ -329,7 +329,7 @@
     {
       "type": "row",
       "id": 5,
-      "title": "Bandeja ciega",
+      "title": "Alertas por validar",
       "collapsed": false,
       "panels": [],
       "gridPos": {

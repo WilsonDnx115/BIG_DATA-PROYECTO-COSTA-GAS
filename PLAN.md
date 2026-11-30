@@ -423,10 +423,10 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Frank · análisis y modelado*
 
-- [ ] **F01**
-- [ ] **F02**
-- [ ] **F03**
-- [ ] **F04**
+- [x] **F01** · feat(models): tabla modelo_factura con etiqueta S12 y madurez — `src/glue/modelo_factura.py`; Gold `modelo_factura` escrita
+- [x] **F02** · feat(models): detector de desvios persistentes CUSUM y EWMA — `src/models/detector.py`
+- [x] **F03** · feat(models): calibrar_h con el escenario A — `detector.calibrar_h`; umbral en `gold/_modelos/detector/umbral.json`
+- [x] **F04** · docs(adr): parametros del detector con su fuente — [ADR 0028](docs/adr/0028-parametros-del-detector.md)
 
 *Anghelo · calidad y documentación*
 
@@ -460,9 +460,9 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Frank · análisis y modelado*
 
-- [ ] **F05**
-- [ ] **F06**
-- [ ] **F07**
+- [x] **F05** · feat(glue): fact_serie con CUSUM y EWMA por entidad — `src/glue/fact_serie.py`; 227 filas en Gold
+- [x] **F06** · feat(models): pipeline del clasificador S12 en MLlib — `mllib.pipeline_s12` con la grilla de la Tabla 4.6b
+- [x] **F07** · feat(models): evaluacion hacia adelante con umbral de validacion — `mllib.evaluar_s12` y `evaluar_2022_2023`
 
 *Anghelo · calidad y documentación*
 
@@ -492,16 +492,16 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Frank · análisis y modelado*
 
-- [ ] **F08**
-- [ ] **F09**
-- [ ] **F10**
-- [ ] **F11**
-- [ ] **F12**
-- [ ] **F13**
-- [ ] **F14**
-- [ ] **F15**
-- [ ] **F16**
-- [ ] **F17**
+- [x] **F08** · feat(models): metricas con bootstrap y comparacion con la regla — `src/models/metricas.py`
+- [x] **F09** · feat(models): regresion del combustible (S9) — `mllib.regresion_combustible`; JSON en `gold/_modelos/combustible/`
+- [x] **F10** · feat(models): Isolation Forest y LOF con mapInPandas — `src/models/rareza.py`; JSON en `gold/_modelos/rareza/`
+- [x] **F11** · feat(models): convergencia de senales y riesgo de sustraccion — `src/models/convergencia.py`; JSON en `gold/_modelos/convergencia/`
+- [x] **F12** · feat(models): puntuacion S12 al llegar la factura — `mllib.puntuar_s12` y `gold_job.paso_modelo_s12`
+- [x] **F13** · feat(models): entrenamiento completo con registro y cortes de deriva — `entrenamiento.py`, `registro.py`, `deriva.deciles_entrenamiento`
+- [x] **F14** · feat(operacion): medicion de la operacion con entregas mensuales — `src/glue/operacion.py`; `fact_operacion` escrita
+- [x] **F15** · feat(signals): control de sobrecobros F08 en Spark — `senales_spark.control_sobrecobros`
+- [x] **F16** · feat(signals): S10 sobre Silver ventas_detalle — `senales_spark.s10_ventas`; 457 alertas en Gold
+- [x] **F17** · feat(signals): S5 con la capacidad de distribuidores — `senales_spark.s5_distribuidores`; 4 alertas en Gold
 
 *Anghelo · calidad y documentación*
 
@@ -523,7 +523,7 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Frank · análisis y modelado*
 
-- [ ] **F18**
+- [x] **F18** · feat(athena): consultas de metricas conciliadas con Python — `sql/athena/queries/metricas_modelo.sql` y `tests/test_queries_metricas.py`
 
 *Bruno · coordinación*
 
@@ -567,12 +567,12 @@ salen de la rama `dev-wilson` y entran a `main` con el pull request #13.
 
 *Frank · análisis y modelado*
 
-- [ ] **F19**
-- [ ] **F20**
-- [ ] **F21**
-- [ ] **F22**
-- [ ] **F23**
-- [ ] **F24**
+- [x] **F19** · exp(models): primer entrenamiento real del S12 — corrida `entrenar` del 29/11 SUCCEEDED; [evidencia](docs/evidencias/s12_primer_entrenamiento.md). El RF no supera a la regla S2+S6: el sistema usa la regla
+- [x] **F20** · exp(models): detector aplicado a los datos reales — [evidencia](docs/evidencias/detector_datos_reales.md); 6 unidades en rojo y 18 en verde
+- [x] **F21** · exp(operacion): medicion de 32 meses — corrida `operacion` del 29/11; [evidencia](docs/evidencias/gold_operacion_corrida.md)
+- [x] **F22** · analysis: cifras del informe medidas con los datos — 7 consultas en `sql/athena/analisis/` con `tests/test_consultas_analisis.py`
+- [x] **F23** · docs: tecnicas de modelado con archivo y linea — [tecnicas_curso.md](docs/tecnicas_curso.md)
+- [x] **F24** · docs(resultados): tablas del modelado para el informe — informe v19 generado el 29/11 con las cifras medidas
 
 *Anghelo · calidad y documentación*
 

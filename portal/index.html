@@ -97,13 +97,14 @@
         <a href="tablero.html">tablero</a>.</p>
     </section>
 
-    <!-- 5. Revisión (B11 v2): formulario de la validación documental ciega, abierto desde
-         #revision/<id_alerta> (enlace de la página «Revisión ciega» de Grafana). Las opciones son las
+    <!-- 5. Revisión (B11 v2): formulario de la validación documental independiente, abierto desde
+         #revision/<id_alerta> (enlace de la página «Validación documental independiente» de Grafana). Las opciones son las
          mismas que valida src/portal/revision.py; protocolo en docs/validacion/protocolo_ciego.md. -->
     <section class="tarjeta" id="revision" aria-labelledby="titulo-revision" hidden>
       <h2 id="titulo-revision">Revisión</h2>
-      <p class="ayuda">Revisión ciega: la alerta se registra sin probabilidad, puntaje ni grado de evidencia
-        del modelo. El revisor no se escribe: se toma de tu sesión. Cada envío agrega una fila; una
+      <p class="ayuda">Validación documental independiente: la alerta se muestra sin el puntaje del
+        modelo, para que su juicio no quede anclado a lo que opina el sistema. Confirme solo si un
+        registro independiente lo respalda. El revisor no se escribe: se toma de su sesión. Cada envío agrega una fila; una
         corrección es un envío nuevo, nunca una edición.</p>
       <form id="form-revision" novalidate>
         <label for="campo-alerta">Alerta (id_alerta)</label>

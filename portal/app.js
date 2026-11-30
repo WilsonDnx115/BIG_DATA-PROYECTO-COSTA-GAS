@@ -269,7 +269,7 @@
       });
   }
 
-  // --- formulario de revisión ciega (B11 v2) ---------------------------------------------
+  // --- formulario de validación documental independiente (B11 v2) ---------------------------------------------
   //
   // Las listas son las de src/portal/revision.py (la función rechaza cualquier otra cosa y
   // tests/test_portal_revision.py comprueba que coincidan). Aquí se validan antes de enviar para

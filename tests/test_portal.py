@@ -510,3 +510,52 @@ def test_una_corrida_sin_evaluacion_no_tumba_el_estado(lago):
 
     assert m["estado"] == "sin_evaluacion"
     assert m["precision"] is None
+
+
+def test_un_marcador_de_carpeta_de_s3_no_se_toma_como_corrida(lago):
+    """Crear la carpeta por consola deja la clave `corrida=...._$folder$`, que empieza igual
+    que la carpeta real y, al ordenar, gana porque `_` va despues del fin de la cadena. Si el
+    portal la elige, arma una ruta sin JSON y muestra «sin dato» con la corrida completa al lado.
+    Paso en produccion el 29/11/2026."""
+    _corrida("2026-11-29", EVALUACION)
+    Path(rutas.ruta("gold", "_modelos", "s12", "corrida=2026-11-29_$folder$")).write_text(
+        "", encoding="utf-8")
+
+    m = estado.modelo_s12()
+
+    assert m["corrida"] == "2026-11-29"
+    assert m["precision"] == 0.2469
+
+
+def test_una_corrida_sin_evaluacion_se_distingue_de_un_fallo_de_lectura(lago):
+    """Si el entrenamiento no llego a evaluarse, no hay metricas que mostrar y hay que decirlo
+    con su nombre, no dejar la tarjeta en blanco como si no se hubiera podido leer."""
+    carpeta = Path(rutas.ruta("gold", "_modelos", "s12", "corrida=2026-11-29"))
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "metricas.json").write_text(json.dumps({"metricas": {}}), encoding="utf-8")
+
+    m = estado.modelo_s12()
+
+    assert m["estado"] == "sin_evaluacion"
+    assert m["corrida"] == "2026-11-29" and m["promovido"] is False
+
+
+def test_las_metricas_se_leen_envueltas_y_planas(lago):
+    """`registro.guardar` escribe la ficha con las metricas dentro de `metricas`; al promover,
+    el job sobrescribe el archivo con las metricas solas. Las dos formas tienen que leerse, o la
+    tarjeta queda vacia justo cuando hay un modelo en produccion."""
+    carpeta = _corrida("2026-11-29", EVALUACION)
+    (carpeta / "metricas.json").write_text(
+        json.dumps({"n_entrenamiento": 711, "n_validacion": 120}), encoding="utf-8")
+
+    assert estado.modelo_s12()["n_entrenamiento"] == 711
+
+
+def test_un_vigente_de_otra_corrida_no_promueve_la_que_se_muestra(lago):
+    """`vigente.json` puede ser de una corrida anterior. Anunciar en produccion un modelo que
+    quedo descartado es peor que quedarse corto."""
+    _corrida("2026-11-29", EVALUACION)
+    Path(rutas.ruta("gold", "_modelos", "s12", "vigente.json")).write_text(
+        json.dumps({"corrida": "2026-11-01", "version": "s12-2026-11-01"}), encoding="utf-8")
+
+    assert estado.modelo_s12()["promovido"] is False
