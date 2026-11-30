@@ -133,6 +133,12 @@ def test_alerta_toma_la_ultima_revision():
     assert "ORDER BY revisado_en DESC" in cuerpo and "orden = 1" in cuerpo and "'pendiente'" in cuerpo
 
 
+def test_la_adjudicacion_automatica_no_cuenta_como_revision():
+    """El KPI 5 es confirmación de control interno: la regla por contraste no es un revisor."""
+    cuerpo = _sin_comentarios(_sql("v_alerta"))
+    assert "contraste-registros-2026-11-29" in cuerpo and "revisor_hash <>" in cuerpo
+
+
 def test_kpi5_sin_pendientes_ni_indicios():
     cuerpo = _sin_comentarios(_sql("v_kpi_5"))
     assert "IN ('confirmada', 'descartada')" in cuerpo
