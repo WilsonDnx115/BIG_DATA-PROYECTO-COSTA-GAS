@@ -1,6 +1,8 @@
 # El tope de US$ 1 se supero: medicion de cierre del 29/11/2026
 
-- **Fecha de la medicion:** 2026-11-29, noche. Sustituye a la medicion de las 13:30 del mismo dia,
+- **Fecha de la medicion:** 2026-11-29, 19:40 (Lima). La corrida 36 del job de Gold es la de la
+  cadena por evento (535 DPU-s, STANDARD, US$ 0.065; [cadena_por_evento.md](cadena_por_evento.md)).
+  Medicion anterior de la misma noche: 35 corridas y US$ 1.669. Sustituye a la medicion de las 13:30 del mismo dia,
   que daba 32 corridas y US$ 1.4440: despues hubo mas corridas.
 - **Que es:** la suma de **todas** las corridas de los dos jobs de Glue que AWS reporta con
   `DPUSeconds`, leida con `aws glue get-job-runs`. **No es una estimacion.**
@@ -12,14 +14,14 @@
 
 | Job | Corridas | STANDARD (DPU-s) | FLEX (DPU-s) | Costo (US$) |
 |---|---:|---:|---:|---:|
-| `costagas-gold-conciliacion` | 35 | 6 179 | 9 771 | 1.542 |
+| `costagas-gold-conciliacion` | 36 | 6 714 | 9 771 | 1.608 |
 | `costagas-externos` | 4 | 0 | 1 577 | 0.127 |
-| **Total Glue medido** | **39** | **6 179** | **11 348** | **1.669** |
+| **Total Glue medido** | **40** | **6 714** | **11 348** | **1.735** |
 
-De las 35 corridas del job de Gold, **17 no terminaron en SUCCEEDED** (fallos, un TIMEOUT y una
+De las 36 corridas del job de Gold, **17 no terminaron en SUCCEEDED** (14 fallos, dos TIMEOUT y una
 detenida). Esas corridas cuestan lo mismo que las buenas y son la mayor parte del exceso.
 
-**El tope del proyecto es US$ 1.00.** Se supero en **US$ 0.669**, un **67 % por encima**.
+**El tope del proyecto es US$ 1.00.** Se supero en **US$ 0.735**, un **74 % por encima**.
 
 ## Las dos cifras que pide el informe
 
@@ -40,7 +42,7 @@ STANDARD.
 
 ### Costo de desarrollo y pruebas: el total real
 
-**US$ 1.669** en Glue, mas las consultas de Athena de las mediciones, que suman centavos de centavo
+**US$ 1.735** en Glue, mas las consultas de Athena de las mediciones, que suman centavos de centavo
 porque todas filtran por `anio` y `mes`. Incluye las 17 corridas que no terminaron bien, los dos
 TIMEOUT del entrenamiento y las repeticiones que exigieron los dos defectos del cruce S12.
 
