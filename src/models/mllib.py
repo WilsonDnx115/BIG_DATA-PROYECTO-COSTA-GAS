@@ -20,6 +20,17 @@ del proveedor, `desvio_tc` sin tipo de cambio oficial, `ratio_carga_capacidad` s
 conocida) no se imputan con un valor plausible: se codifican con un centinela fuera de su
 rango (−1) y una marca `<variable>_conocido`, así el modelo distingue «no se sabe» de un
 valor real. Solo entrenan las etiquetas maduras (`madura`).
+
+Población (`tabla_del_modelo`): el modelo puntúa la factura cuando llega a logística, así que
+solo entran las facturas con registro en logística (`kg_logistica` conocido): las clases
+`coincide`, `kg_distinto` y `solo_logistica`. Las `solo_tesoreria` nunca llegan a logística y
+en operación no habría nada que puntuar; las sigue alertando la regla S12. Antes del
+29/11/2026 entraban, con las variables de logística vacías.
+
+Historial de la serie (`agregar_historial`): proporción de discrepancias y número de facturas
+de la misma serie (proveedor y serie del comprobante) cuyas etiquetas ya habían madurado antes
+de la fecha de la factura. Solo usa lo que se sabía al llegar la factura: nunca su propia
+etiqueta ni una que madure después.
 """
 from __future__ import annotations
 
@@ -27,15 +38,67 @@ from src.common import config
 
 ETIQUETA = "etiqueta_s12"
 PESO = "peso"
-VARIABLES_CON_FALTANTES = ("usd_kg_vs_mediana", "desvio_tc", "ratio_carga_capacidad")
+VARIABLES_CON_FALTANTES = ("usd_kg_vs_mediana", "desvio_tc", "ratio_carga_capacidad",
+                           "tasa_discrepancia_serie")
 VARIABLES_NUMERICAS = ("kg", "usd_kg_vs_mediana", "desvio_tc", "flag_scop_duplicado",
-                       "ratio_carga_capacidad", "mes")
+                       "ratio_carga_capacidad", "mes", "tasa_discrepancia_serie", "n_previas_serie")
 CENTINELA = -1.0
 
 
 def columnas_de_entrada() -> list[str]:
     """Columnas numéricas que entran al VectorAssembler, en orden (más el proveedor indexado)."""
     return list(VARIABLES_NUMERICAS) + [f"{v}_conocido" for v in VARIABLES_CON_FALTANTES]
+
+
+def serie_de(columna_factura: str = "factura_id"):
+    """proveedor|serie de la llave canónica `proveedor|serie|número`."""
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    partes = F.split(F.col(columna_factura), r"\|")
+    return F.concat_ws("|", partes.getItem(0), partes.getItem(1))
+
+
+def agregar_historial(modelo_factura):
+    """Agrega `tasa_discrepancia_serie` y `n_previas_serie` con lo conocido a la fecha de cada factura.
+
+    Una factura previa cuenta solo si su etiqueta maduró antes de la fecha de la factura
+    (`fecha_madurez < fecha`). Sin previas, la tasa queda nula (centinela y marca) y n en 0.
+    """
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    actual = modelo_factura.withColumn("_serie", serie_de())
+    previas = (actual.filter(F.col(ETIQUETA).isNotNull() & F.col("fecha_madurez").isNotNull())
+               .select(F.col("_serie").alias("_serie_p"), F.col("fecha_madurez").alias("_madurez_p"),
+                       F.col(ETIQUETA).cast("double").alias("_y_p")))
+    cruce = (actual.select("factura_id", "_serie", "fecha")
+             .join(previas, (F.col("_serie") == F.col("_serie_p"))
+                   & (F.col("_madurez_p") < F.col("fecha")), "left")
+             .groupBy("factura_id")
+             .agg(F.avg("_y_p").alias("tasa_discrepancia_serie"),
+                  F.count("_y_p").cast("double").alias("n_previas_serie")))
+    return actual.join(cruce, "factura_id", "left").drop("_serie")
+
+
+def tabla_del_modelo(modelo_factura):
+    """Historial de la serie sobre todas las facturas y, después, solo las que llegan a logística.
+
+    El historial se calcula antes de filtrar: una discrepancia pasada de la serie cuenta aunque
+    haya sido `solo_tesoreria`, porque al llegar la factura ya se conocía.
+    """
+    from pyspark.sql import functions as F  # noqa: PLC0415
+
+    return agregar_historial(modelo_factura).filter(F.col("kg_logistica").isNotNull())
+
+
+def precision_en_top(pares, k: int = config.TOP_FACTURAS_MES) -> dict:
+    """Aciertos entre las `k` facturas de mayor probabilidad; empate por orden de llegada.
+
+    No usa el umbral: es la lista que control interno revisa cada mes antes de pagar.
+    """
+    orden = sorted(pares, key=lambda p: -p[0])[:max(int(k), 0)]
+    aciertos = sum(1 for _, y in orden if y == 1)
+    return {"top_k": len(orden), "tp_top_k": aciertos,
+            "precision_top_k": aciertos / len(orden) if orden else None}
 
 
 def preparar_variables(df):
@@ -49,6 +112,12 @@ def preparar_variables(df):
     from pyspark.sql import functions as F  # noqa: PLC0415
 
     salida = df.filter(F.col("kg").isNotNull())
+    # Sin historial calculado (`agregar_historial` no corrió) la serie cuenta como desconocida.
+    for v in ("tasa_discrepancia_serie", "n_previas_serie"):
+        if v not in salida.columns:
+            salida = salida.withColumn(v, F.lit(None).cast("double"))
+    salida = salida.withColumn("n_previas_serie", F.coalesce(F.col("n_previas_serie").cast("double"),
+                                                              F.lit(0.0)))
     for v in VARIABLES_CON_FALTANTES:
         salida = salida.withColumn(f"{v}_conocido", F.col(v).isNotNull().cast("double"))
         salida = salida.withColumn(v, F.coalesce(F.col(v).cast("double"), F.lit(CENTINELA)))
@@ -294,6 +363,7 @@ def entrenar_validar_probar(entrenamiento, validacion, prueba, alertas_regla=Non
     m = matriz(list(zip(prob, y)), umbral["umbral"])
     pr_auc = metricas.pr_auc_mllib(puntuado)
     promedio = metricas.precision_promedio(y, prob)
+    top = precision_en_top(list(zip(prob, y)))
     comparacion = None
     if alertas_regla is not None:
         pred_regla = metricas.regla_s2_s6(pd.Series(ids), alertas_regla)
@@ -303,7 +373,7 @@ def entrenar_validar_probar(entrenamiento, validacion, prueba, alertas_regla=Non
             "precision_validacion": umbral["precision"], "recall_validacion": umbral["recall"],
             "cumple_meta": umbral["cumple_meta"], "pr_auc_mllib": pr_auc,
             "precision_promedio": promedio, "comparacion_regla": comparacion,
-            "n_prueba": len(filas), **m}
+            "n_prueba": len(filas), **top, **m}
 
 
 def evaluar_s12(modelo_factura, inicio: str = config.INICIO_EVAL_ADELANTE, fin: str | None = None,

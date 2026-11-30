@@ -283,3 +283,51 @@ def test_grilla_rf_tiene_seis_combinaciones_y_elige_con_recall_minimo(monkeypatc
     assert resultado["elegida"]["recall"] >= config.RECALL_MIN_RETADOR
     assert resultado["elegida"]["numTrees"] in (50, 100)
     assert resultado["elegida"]["maxDepth"] in (4, 6, 8)
+
+
+# --- Población del modelo, historial de la serie y top mensual (29/11/2026) -------------
+def test_precision_en_las_facturas_de_mayor_probabilidad():
+    pares = [(0.9, 1), (0.8, 0), (0.7, 1), (0.2, 1), (0.1, 0)]
+    assert mllib.precision_en_top(pares, k=2) == {"top_k": 2, "tp_top_k": 1, "precision_top_k": 0.5}
+    assert mllib.precision_en_top(pares, k=3)["precision_top_k"] == pytest.approx(2 / 3)
+    # Un mes con menos facturas que k revisa las que hay; sin facturas no hay precisión.
+    assert mllib.precision_en_top(pares[:1], k=5) == {"top_k": 1, "tp_top_k": 1, "precision_top_k": 1.0}
+    assert mllib.precision_en_top([], k=5)["precision_top_k"] is None
+
+
+def test_el_historial_de_la_serie_entra_como_variable_con_marca():
+    columnas = mllib.columnas_de_entrada()
+    assert {"tasa_discrepancia_serie", "tasa_discrepancia_serie_conocido", "n_previas_serie"} <= set(columnas)
+
+
+def _serie(spark):
+    d = pd.Timestamp
+    filas = [  # factura, clase, etiqueta, fecha, fecha_madurez, kg_logistica
+        ("PRIMAX|F203|1", "solo_logistica", 1.0, d("2022-02-01"), d("2022-03-15"), 20_000.0),
+        ("PRIMAX|F203|2", "solo_tesoreria", 1.0, d("2022-02-10"), d("2022-03-20"), None),
+        ("PRIMAX|F203|3", "coincide", 0.0, d("2022-03-01"), d("2022-04-30"), 21_000.0),
+        ("PRIMAX|F203|4", "coincide", 0.0, d("2022-04-01"), d("2022-05-30"), 22_000.0),
+        ("PRIMAX|F204|5", "kg_distinto", 1.0, d("2022-04-01"), d("2022-05-30"), 23_000.0),
+    ]
+    pdf = pd.DataFrame(filas, columns=["factura_id", "clase_s12", "etiqueta_s12", "fecha", "fecha_madurez",
+                                       "kg_logistica"])
+    pdf["fecha"] = pdf.fecha.dt.date
+    pdf["fecha_madurez"] = pdf.fecha_madurez.dt.date
+    spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
+    return spark.createDataFrame(pdf)
+
+
+def test_el_historial_solo_usa_etiquetas_maduras_antes_de_la_factura(spark):
+    h = {r["factura_id"]: r for r in mllib.agregar_historial(_serie(spark)).take(10)}
+    # F203|1 y F203|2 no tienen previas maduras; F203|3 (01/03) aún no ve ninguna (maduran el 15/03 y 20/03).
+    assert h["PRIMAX|F203|1"]["n_previas_serie"] == 0 and h["PRIMAX|F203|1"]["tasa_discrepancia_serie"] is None
+    assert h["PRIMAX|F203|3"]["n_previas_serie"] == 0
+    # F203|4 (01/04) ve las dos discrepancias previas, incluida la solo_tesoreria; no la 3, que madura el 30/04.
+    assert h["PRIMAX|F203|4"]["n_previas_serie"] == 2 and h["PRIMAX|F203|4"]["tasa_discrepancia_serie"] == 1.0
+    # Otra serie del mismo proveedor no comparte historial.
+    assert h["PRIMAX|F204|5"]["n_previas_serie"] == 0
+
+
+def test_la_tabla_del_modelo_deja_fuera_las_facturas_que_no_llegan_a_logistica(spark):
+    ids = {r["factura_id"] for r in mllib.tabla_del_modelo(_serie(spark)).select("factura_id").take(10)}
+    assert "PRIMAX|F203|2" not in ids and len(ids) == 4
