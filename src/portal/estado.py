@@ -9,6 +9,10 @@ consola de AWS:
 * el resultado del ultimo entrenamiento de S12 (`gold/_modelos/s12/`), para que
   el portal muestre lo que midio esa corrida y no un conteo de filas.
 
+Con `entorno: demo` responde lo mismo del lago de la demostracion (`scaletest/`, ADR 0034) y agrega
+`avance`: la hora de la ultima escritura de cada capa, para seguir en vivo el recorrido de la entrega
+sintetica hasta Gold.
+
 No lee Bronze ni los archivos crudos: solo manifiestos y control de calidad, que
 no llevan datos personales. Los conteos salen de listar claves, asi que la
 funcion no descarga ningun objeto del lago.
@@ -18,9 +22,10 @@ from __future__ import annotations
 import json
 import os
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
-from src.common import config, rutas
+from src.common import config, entorno, rutas
 from src.portal import manejar
 
 PREFIJO_MANIFIESTOS = "_manifests/"
@@ -54,20 +59,50 @@ def claves(prefijo: str, cliente=None) -> list[str]:
     return sorted(p.relative_to(raiz).as_posix() for p in carpeta.rglob("*") if p.is_file())
 
 
-def cargas_por_fecha(cliente=None) -> dict[str, int]:
+# Prefijos cuya ultima escritura marca el paso por cada capa. Gold se mira en `modelo_factura`, la
+# ultima tabla que escribe `--modo evento`: si esta al dia, las demas tambien.
+AVANCE = {"landing": "landing/interno/", "bronze": "bronze/interno/", "silver": "silver/",
+          "gold": "gold/modelo_factura/"}
+
+
+def ultima_escritura(prefijo: str, cliente=None) -> str | None:
+    """Hora (ISO, UTC) del objeto mas reciente bajo un prefijo, o None si no hay ninguno.
+
+    Los marcadores de carpeta (claves que terminan en `/`) no son una escritura de datos.
+    """
+    if not rutas.es_s3():
+        carpeta = Path(rutas.base()) / prefijo
+        horas = [datetime.fromtimestamp(p.stat().st_mtime, timezone.utc)
+                 for p in carpeta.rglob("*") if p.is_file()] if carpeta.exists() else []
+        return max(horas).isoformat(timespec="seconds") if horas else None
+    import boto3  # noqa: PLC0415
+
+    s3 = cliente or boto3.client("s3")
+    horas = [o["LastModified"]
+             for pagina in s3.get_paginator("list_objects_v2").paginate(Bucket=_bucket(), Prefix=prefijo)
+             for o in pagina.get("Contents", []) if not o["Key"].endswith("/")]
+    return max(horas).isoformat(timespec="seconds") if horas else None
+
+
+def avance(donde: str | None, cliente=None) -> dict[str, str | None]:
+    """Ultima escritura de cada capa del entorno."""
+    return {capa: ultima_escritura(entorno.prefijo(donde) + p, cliente) for capa, p in AVANCE.items()}
+
+
+def cargas_por_fecha(cliente=None, donde: str | None = None) -> dict[str, int]:
     """`{fecha_carga: archivos}` leyendo solo los nombres de los manifiestos."""
     cuenta: Counter[str] = Counter()
-    for k in claves(PREFIJO_MANIFIESTOS, cliente):
+    for k in claves(entorno.prefijo(donde) + PREFIJO_MANIFIESTOS, cliente):
         partes = [p for p in k.split("/") if p.startswith("fecha_carga=")]
         if partes and k.endswith(".json"):
             cuenta[partes[0].split("=", 1)[1]] += 1
     return dict(sorted(cuenta.items()))
 
 
-def calidad_por_tabla(cliente=None) -> dict[str, dict]:
+def calidad_por_tabla(cliente=None, donde: str | None = None) -> dict[str, dict]:
     """Ultimo control de calidad de cada tabla de Silver, con su fecha."""
     salida: dict[str, dict] = {}
-    for k in sorted(claves(PREFIJO_CONTROL, cliente)):
+    for k in sorted(claves(entorno.prefijo(donde) + PREFIJO_CONTROL, cliente)):
         if not k.endswith(".json"):
             continue
         tabla = Path(k).stem
@@ -212,6 +247,12 @@ def modelo_s12(cliente=None) -> dict:
 
 
 def accion(cuerpo: dict, claims: dict) -> dict:  # noqa: ARG001
+    donde = entorno.validar(cuerpo.get("entorno"))
+    if donde == entorno.DEMO:
+        cargas = cargas_por_fecha(donde=donde)
+        return {"entorno": donde, "cargas_por_fecha": cargas,
+                "archivos_en_manifiesto": sum(cargas.values()),
+                "calidad_silver": calidad_por_tabla(donde=donde), "avance": avance(donde)}
     cargas = cargas_por_fecha()
     return {"cargas_por_fecha": cargas,
             "archivos_en_manifiesto": sum(cargas.values()),

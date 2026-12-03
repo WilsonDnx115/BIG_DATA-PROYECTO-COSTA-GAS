@@ -15,6 +15,9 @@
   "use strict";
 
   var FILAS_TABLA = 50;
+  // `tablero.html?entorno=demo` lee la base de la demostracion con datos sinteticos (ADR 0034).
+  // Cualquier otro valor es el de la empresa.
+  var ENTORNO = new URLSearchParams(window.location.search).get("entorno") === "demo" ? "demo" : "real";
 
   /**
    * Un panel por indicador. `vista` es el nombre que entiende la función; `campo` la columna
@@ -495,7 +498,7 @@
     return window.Portal.llamar("kpis", "", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ indicador: vista })
+      body: JSON.stringify({ indicador: vista, entorno: ENTORNO })
     }).then(function (r) {
       return r.json().then(function (cuerpo) {
         if (!r.ok) { throw new Error(cuerpo && cuerpo.error ? cuerpo.error : "error " + r.status); }
@@ -537,6 +540,7 @@
   // --- arranque --------------------------------------------------------------------------
 
   function arrancar() {
+    if ($("franja-demo")) { $("franja-demo").hidden = ENTORNO !== "demo"; }
     armarPaneles();
     ["filtro-anio", "filtro-mes", "filtro-rol"].forEach(function (id) {
       $(id).addEventListener("change", pintar);

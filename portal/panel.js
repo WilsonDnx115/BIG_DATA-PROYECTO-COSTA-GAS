@@ -24,6 +24,12 @@
   var temporizador = null;
   var subiendo = false;
 
+  // Modo demostración (ADR 0034). `entorno` viaja en cada llamada: las funciones eligen el prefijo
+  // y la base. Arranca siempre en los datos de la empresa.
+  var entorno = "real";
+  var goldVisto = null;           // última escritura de Gold ya mostrada, para no repetir consultas
+  var OCULTAS_EN_DEMO = ["modelo", "kpis", "revision"];
+
   function $(id) { return document.getElementById(id); }
 
   function texto(nodo, valor) { if (nodo) { nodo.textContent = valor; } }
@@ -32,7 +38,7 @@
     return window.Portal.llamar(funcion, "", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpo || {})
+      body: JSON.stringify(Object.assign({ entorno: entorno }, cuerpo || {}))
     }).then(function (r) {
       return r.json().then(function (datos) {
         if (!r.ok) { throw new Error(datos && datos.error ? datos.error : "error " + r.status); }
@@ -61,32 +67,43 @@
     });
   }
 
+  /** Pide el permiso de un archivo y lo sube. Devuelve la respuesta de la función firmar. */
+  function cargarUno(archivo, posicion, total) {
+    var barra = $("progreso-subida");
+    var aviso = $("texto-subida");
+    var cuenta = total > 1 ? " (" + (posicion + 1) + " de " + total + ")" : "";
+    barra.value = 0;
+    texto(aviso, "Pidiendo permiso de carga para " + archivo.name + cuenta + "…");
+    return pedir("firmar", { nombre: archivo.name }).then(function (datos) {
+      return subirArchivo(datos.url, archivo, function (pct) {
+        barra.value = pct;
+        texto(aviso, "Subiendo " + archivo.name + cuenta + "… " + pct + " %");
+      }).then(function () { return datos; });
+    });
+  }
+
   function alSubir(evento) {
     evento.preventDefault();
     if (subiendo) { return; }
 
     var campo = $("campo-archivo");
-    var archivo = campo.files && campo.files[0];
-    if (!archivo) { texto($("texto-subida"), "Elige un archivo."); return; }
+    var archivos = Array.prototype.slice.call(campo.files || []);
+    if (!archivos.length) { texto($("texto-subida"), "Elige al menos un archivo."); return; }
 
     var barra = $("progreso-subida");
     var aviso = $("texto-subida");
     subiendo = true;
     barra.hidden = false;
-    barra.value = 0;
-    texto(aviso, "Pidiendo permiso de carga…");
+    $("entorno").disabled = true;         // el destino no cambia a mitad de una entrega
 
-    pedir("firmar", { nombre: archivo.name })
+    // De uno en uno: una entrega son varios libros y el orden en que llegan queda a la vista.
+    archivos.reduce(function (cadena, archivo, i) {
+      return cadena.then(function () { return cargarUno(archivo, i, archivos.length); });
+    }, Promise.resolve())
       .then(function (datos) {
-        texto(aviso, "Subiendo " + archivo.name + "…");
-        return subirArchivo(datos.url, archivo, function (pct) {
-          barra.value = pct;
-          texto(aviso, "Subiendo " + archivo.name + "… " + pct + " %");
-        }).then(function () { return datos; });
-      })
-      .then(function (datos) {
-        texto(aviso, "Listo: " + datos.clave + ". El pipeline la recoge por evento; el estado de "
-                     + "abajo se actualiza solo.");
+        texto(aviso, "Listo: " + (archivos.length > 1 ? archivos.length + " archivos en " : "")
+                     + (archivos.length > 1 ? datos.clave.replace(/[^/]*$/, "") : datos.clave)
+                     + ". El pipeline los recoge por evento; el estado de abajo se actualiza solo.");
         campo.value = "";
         // Da tiempo a que la Lambda de ingesta escriba su manifiesto antes de releer.
         setTimeout(refrescarEstado, ESPERA_TRAS_SUBIR_MS);
@@ -97,6 +114,7 @@
       .then(function () {
         subiendo = false;
         barra.hidden = true;
+        $("entorno").disabled = false;
       });
   }
 
@@ -168,10 +186,151 @@
     }
   }
 
+  // --- 2a · recorrido en vivo de la demostración (ADR 0034) -------------------------------
+
+  function hora(iso) { return new Date(iso).toLocaleTimeString("es-PE"); }
+
+  /**
+   * Cada capa está al día si se escribió después que la anterior. La comparación es con la capa
+   * previa y no con el reloj: así el portal dice «procesando» mientras falte un paso, y nunca pinta
+   * en verde un Gold que es de la entrega anterior.
+   */
+  function pasosDemo(avance) {
+    var orden = [["landing", "Landing"], ["bronze", "Bronze"], ["silver", "Silver"], ["gold", "Gold"]];
+    var previa = null;
+    var alDia = true;
+    return orden.map(function (par) {
+      var t = avance && avance[par[0]] ? Date.parse(avance[par[0]]) : null;
+      alDia = alDia && t !== null && (previa === null || t >= previa);
+      var paso = { capa: par[0], titulo: par[1], alDia: alDia,
+                   detalle: t === null ? "sin archivos"
+                     : (alDia ? "al día · " + hora(avance[par[0]]) : "procesando… última: " + hora(avance[par[0]])) };
+      if (t !== null) { previa = previa === null ? t : Math.max(previa, t); }
+      return paso;
+    });
+  }
+
+  function pintarEstadoDemo(datos) {
+    var lista = $("lista-capas");
+    if (!lista) { return; }
+    var pasos = pasosDemo(datos.avance);
+    lista.textContent = "";
+    pasos.forEach(function (p) {
+      var sinArchivos = p.detalle === "sin archivos";
+      lista.appendChild(filaCapa(p.capa, p.titulo, p.detalle,
+        p.alDia ? "ok" : (sinArchivos ? "sin dato" : "aviso")));
+    });
+    var gold = pasos[pasos.length - 1];
+    var marca = datos.avance && datos.avance.gold;
+    if (!gold.alDia) {
+      texto($("demo-estado"), "El pipeline está procesando la entrega: Gold tarda unos 5 minutos. "
+        + (goldVisto ? "Lo de abajo es el resultado de la entrega anterior." : ""));
+    }
+    if (marca && marca !== goldVisto) { refrescarDemo(marca, gold.alDia); }
+  }
+
+  var SENALES = {
+    S2: "Compra sin SCOP o con SCOP repetido", S3: "Precio de compra sobre lo habitual",
+    S5: "Volumen sobre la capacidad del cliente", S6: "Tipo de cambio distinto del oficial",
+    S7: "Unidad no habilitada con actividad", S9: "Combustible atípico",
+    S10: "Precio de venta bajo su mediana", S11: "Cierre sin medición física",
+    S12: "Factura que no cuadra entre logística y tesorería"
+  };
+
+  function tablaDeAlertas(filas) {
+    var columnas = [["senal", "Señal"], ["motivo", "Motivo"], ["factura_id", "Factura"],
+                    ["fecha", "Fecha"], ["kg", "Kg"], ["grado_evidencia", "Evidencia"]];
+    var tabla = document.createElement("table");
+    tabla.className = "tabla";
+    var cabeza = document.createElement("tr");
+    columnas.forEach(function (c) {
+      var th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = c[1];
+      cabeza.appendChild(th);
+    });
+    tabla.appendChild(cabeza);
+    filas.forEach(function (f) {
+      var tr = document.createElement("tr");
+      columnas.forEach(function (c) {
+        var td = document.createElement("td");
+        var v = f[c[0]];
+        td.textContent = (v === null || v === undefined || String(v).trim() === "") ? "sin dato" : String(v);
+        tr.appendChild(td);
+      });
+      tabla.appendChild(tr);
+    });
+    return tabla;
+  }
+
+  /** Alertas por señal y semáforo de unidades de la base de la demostración. */
+  function refrescarDemo(marca, alDia) {
+    return Promise.all([pedir("kpis", { indicador: "alertas" }), pedir("kpis", { indicador: "semaforo" })])
+      .then(function (r) {
+        if (entorno !== "demo") { return; }
+        var alertas = r[0], unidades = r[1];
+        if (alertas.estado !== "ok" || unidades.estado !== "ok") {
+          texto($("demo-estado"), "No se pudo leer Gold: "
+            + (alertas.motivo || unidades.motivo || "la consulta no terminó"));
+          return;                          // sin marcar como visto: se vuelve a intentar
+        }
+        goldVisto = marca;
+        var caja = $("demo-resumen");
+        caja.textContent = "";
+        caja.appendChild(tarjetaKpi("Alertas", String(alertas.n_filas), "en la bandeja de la demostración"));
+        var cuenta = { rojo: 0, ambar: 0, verde: 0 };
+        unidades.filas.forEach(function (f) { cuenta[f.semaforo] = (cuenta[f.semaforo] || 0) + 1; });
+        var rojas = unidades.filas.filter(function (f) { return f.semaforo === "rojo"; });
+        caja.appendChild(tarjetaKpi("Unidades en rojo", String(cuenta.rojo),
+          rojas.length ? rojas.map(function (f) {
+            return f.unidad_id + " · desvío desde " + f.periodo_inicio + " · "
+              + Math.round(Number(f.kg_acumulados)).toLocaleString("es-PE") + " kg";
+          }).join(" / ") : cuenta.verde + " en verde, " + cuenta.ambar + " en ámbar"));
+        var porSenal = {};
+        alertas.filas.forEach(function (f) { porSenal[f.senal] = (porSenal[f.senal] || 0) + 1; });
+        Object.keys(porSenal).sort(function (a, b) { return Number(a.slice(1)) - Number(b.slice(1)); })
+          .forEach(function (s) { caja.appendChild(tarjetaKpi(s, String(porSenal[s]), SENALES[s] || "")); });
+        $("demo-alertas").textContent = "";
+        if (alertas.filas.length) { $("demo-alertas").appendChild(tablaDeAlertas(alertas.filas)); }
+        if (alDia) {
+          texto($("demo-estado"), "Gold al día (" + hora(marca) + "). "
+            + (alertas.n_filas ? "El sistema encontró " + alertas.n_filas + " alertas en la entrega."
+                               : "Sin alertas: la historia cargada no tiene anomalías."));
+        }
+      })
+      .catch(function (err) { texto($("demo-estado"), "No se pudo leer Gold: " + err.message); });
+  }
+
+  /** Muestra solo lo que corresponde al entorno elegido. La revisión firma alertas reales: en la
+      demostración no aparece. */
+  function aplicarEntorno() {
+    var demo = entorno === "demo";
+    var conectado = window.Portal.conectado();
+    $("franja-demo").hidden = !demo;
+    $("demo").hidden = !(demo && conectado);
+    OCULTAS_EN_DEMO.forEach(function (id) { $(id).hidden = demo || !conectado; });
+  }
+
+  function alCambiarEntorno(evento) {
+    entorno = evento.target.value === "demo" ? "demo" : "real";
+    goldVisto = null;
+    texto($("texto-subida"), "");
+    $("lista-capas").textContent = "";
+    $("demo-resumen").textContent = "";
+    $("demo-alertas").textContent = "";
+    texto($("demo-estado"), "Consultando…");
+    aplicarEntorno();
+    refrescarEstado();
+  }
+
   function refrescarEstado() {
     if (!window.Portal.conectado()) { return Promise.resolve(); }
+    var pedido = entorno;
     return pedir("estado", {})
-      .then(pintarEstado)
+      .then(function (datos) {
+        if (pedido !== entorno) { return; }       // cambió de entorno mientras respondía
+        if (pedido === "demo") { pintarEstadoDemo(datos); } else { pintarEstado(datos); }
+      })
       .catch(function (err) {
         var lista = $("lista-capas");
         if (lista) {
@@ -330,15 +489,20 @@
   function arrancar() {
     var formulario = $("form-subir");
     if (formulario) { formulario.addEventListener("submit", alSubir); }
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="entorno"]'), function (r) {
+      r.addEventListener("change", alCambiarEntorno);
+      if (r.value === "real") { r.checked = true; }     // el navegador puede recordar la otra opción
+    });
 
     document.addEventListener("portal:sesion", function (e) {
+      aplicarEntorno();           // app.js acaba de mostrar u ocultar todas las secciones
       if (e.detail && e.detail.conectado) { arrancarRefresco(); } else { detenerRefresco(); }
     });
     document.addEventListener("visibilitychange", function () {
       if (visible() && window.Portal.conectado()) { refrescarEstado(); }
     });
 
-    if (window.Portal && window.Portal.conectado()) { arrancarRefresco(); }
+    if (window.Portal && window.Portal.conectado()) { aplicarEntorno(); arrancarRefresco(); }
   }
 
   window.PortalPanel = {
@@ -346,7 +510,8 @@
     refrescarKpis: refrescarKpis,
     refrescarModelo: refrescarModelo,
     resumirKpi: resumirKpi,
-    ultimaFecha: ultimaFecha
+    ultimaFecha: ultimaFecha,
+    pasosDemo: pasosDemo
   };
 
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", arrancar); }

@@ -18,6 +18,9 @@ KPI sin su vista no es un KPI en cero.
 | 4   | combustible por tonelada (S/ por t)          | fact_unidad_mes      |
 | 5   | confirmacion documental de alertas (%)       | fact_alerta          |
 
+Con `entorno: demo` las mismas vistas se leen de `costagas_demo_gold`, la base de la demostracion
+con datos sinteticos (ADR 0034). El cliente elige entre dos nombres cerrados, nunca una base.
+
 El tablero (`portal/tablero.html`) pide ademas `cubo_unidad`, `semaforo`, `alertas` y
 `mercado`, que estan en la misma lista cerrada.
 """
@@ -26,7 +29,7 @@ from __future__ import annotations
 import os
 import time
 
-from src.common import config
+from src.common import config, entorno
 from src.portal import manejar
 
 BASE = os.environ.get("BASE_GOLD", "costagas_gold")
@@ -47,13 +50,18 @@ class VistaDesconocida(ValueError):
     """Nombre fuera de `VISTAS`: nunca se concatena en la consulta."""
 
 
-def consulta(nombre: str, limite: int = FILAS_MAXIMAS) -> str:
+def base_de(donde: str | None) -> str:
+    """Base de Gold del entorno. La de la empresa puede venir de la variable de la funcion."""
+    return entorno.BASES_GOLD[entorno.DEMO] if entorno.validar(donde) == entorno.DEMO else BASE
+
+
+def consulta(nombre: str, limite: int = FILAS_MAXIMAS, donde: str | None = None) -> str:
     """SQL de solo lectura sobre una vista de la lista cerrada."""
     if nombre not in VISTAS:
         raise VistaDesconocida(
             f"indicador desconocido: {nombre}. Use uno de {', '.join(sorted(VISTAS))}")
     tope = min(int(limite), FILAS_MAXIMAS)
-    return f"SELECT * FROM {BASE}.{VISTAS[nombre]} LIMIT {tope}"
+    return f"SELECT * FROM {base_de(donde)}.{VISTAS[nombre]} LIMIT {tope}"
 
 
 def _filas(resultado: dict) -> list[dict]:
@@ -67,16 +75,17 @@ def _filas(resultado: dict) -> list[dict]:
 
 
 def leer(nombre: str, limite: int = FILAS_MAXIMAS, cliente=None,
-         espera_maxima: float = ESPERA_MAXIMA_S, dormir=time.sleep) -> dict:
+         espera_maxima: float = ESPERA_MAXIMA_S, dormir=time.sleep,
+         donde: str | None = None) -> dict:
     """Corre la consulta en el workgroup del proyecto y devuelve sus filas."""
     import boto3  # noqa: PLC0415
 
-    sql = consulta(nombre, limite)
+    sql = consulta(nombre, limite, donde)
     athena = cliente or boto3.client("athena")
     id_consulta = athena.start_query_execution(
         QueryString=sql,
         WorkGroup=os.environ.get("ATHENA_WORKGROUP", config.ATHENA_WORKGROUP),
-        QueryExecutionContext={"Database": BASE})["QueryExecutionId"]
+        QueryExecutionContext={"Database": base_de(donde)})["QueryExecutionId"]
 
     limite_tiempo = time.monotonic() + espera_maxima
     estado = "QUEUED"
@@ -102,7 +111,8 @@ def leer(nombre: str, limite: int = FILAS_MAXIMAS, cliente=None,
 
 
 def accion(cuerpo: dict, claims: dict) -> dict:  # noqa: ARG001
-    return leer(cuerpo.get("indicador", "kpi_1"), cuerpo.get("limite", FILAS_MAXIMAS))
+    return leer(cuerpo.get("indicador", "kpi_1"), cuerpo.get("limite", FILAS_MAXIMAS),
+                donde=cuerpo.get("entorno"))
 
 
 def lambda_handler(event: dict, context=None) -> dict:  # noqa: ARG001

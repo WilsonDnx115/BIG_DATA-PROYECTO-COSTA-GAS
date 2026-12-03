@@ -468,6 +468,27 @@ progress::-webkit-progress-bar { background: var(--superficie-3); border-radius:
 progress::-webkit-progress-value { background: var(--primario); border-radius: 999px; transition: width 0.3s; box-shadow: 0 0 12px var(--primario); }
 progress::-moz-progress-bar { background: var(--primario); border-radius: 999px; }
 
+/* --- Modo demostración (ADR 0034): la franja no se va mientras lo que se ve es sintético ---- */
+
+.franja-demo {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 0;
+  padding: 10px var(--margen);
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--ambar);
+  background: #1b1406;
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.entorno { margin: 4px 0 20px; }
+.entorno[disabled] { opacity: 0.55; }
+
+#demo .kpis { margin-bottom: var(--hueco); }
+#demo .tabla-envoltura:empty { display: none; }
+
 /* --- Estado por capa: nodos conectados -------------------------------------------------- */
 
 .capas {
