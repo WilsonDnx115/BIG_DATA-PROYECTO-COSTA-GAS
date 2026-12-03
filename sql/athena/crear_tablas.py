@@ -9,6 +9,12 @@ Uso:
   LAKE_URI=s3://costagas-trujillo-lake-<sufijo> python -m sql.athena.crear_tablas
   LAKE_URI=...                                   python -m sql.athena.crear_tablas --solo gold
 
+  LAKE_URI=...                                   python -m sql.athena.crear_tablas --entorno demo
+
+Con `--entorno demo` los mismos DDL crean las tablas en `costagas_demo_silver` y
+`costagas_demo_gold`, apuntando a `scaletest/` (ADR 0034). No hay una segunda version de ningun
+esquema: solo cambian la base y la ruta.
+
 Costo: los DDL no escanean datos (US$ 0.00).
 """
 from __future__ import annotations
@@ -19,7 +25,7 @@ from pathlib import Path
 
 import boto3
 
-from src.common import config
+from src.common import config, entorno
 
 DIR = Path(__file__).parent
 
@@ -59,22 +65,26 @@ def ejecutar(sql: str, athena) -> str:
         time.sleep(1)
 
 
-def preparar(archivo: Path) -> str:
-    """Resuelve ${LAKE} y quita los comentarios, que Athena no acepta en algunos DDL."""
-    sql = archivo.read_text(encoding="utf-8").replace("${LAKE}", config.LAKE_URI.rstrip("/"))
+def preparar(archivo: Path, nombre_entorno: str = entorno.REAL) -> str:
+    """Resuelve ${LAKE} y la base del entorno, y quita los comentarios, que Athena no acepta."""
+    sql = archivo.read_text(encoding="utf-8").replace(
+        "${LAKE}", entorno.lago(config.LAKE_URI, nombre_entorno))
+    for bases in (entorno.BASES_SILVER, entorno.BASES_GOLD):
+        sql = sql.replace(f"{bases[entorno.REAL]}.", f"{bases[entorno.validar(nombre_entorno)]}.")
     return "\n".join(l for l in sql.splitlines() if not l.strip().startswith("--"))
 
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Crea las tablas y vistas de Athena del proyecto.")
     p.add_argument("--solo", choices=tuple(GRUPOS), help="ejecuta solo ese grupo")
+    p.add_argument("--entorno", choices=entorno.ENTORNOS, default=entorno.REAL)
     args = p.parse_args(argv)
 
     if not config.LAKE_URI.startswith("s3://"):
         raise SystemExit("LAKE_URI debe apuntar a S3")
     athena = boto3.client("athena", region_name=config.AWS_REGION)
     for f in archivos_a_ejecutar(DIR, args.solo):
-        print(f.name, ejecutar(preparar(f), athena))
+        print(f.name, ejecutar(preparar(f, args.entorno), athena))
 
 
 if __name__ == "__main__":

@@ -274,7 +274,7 @@ def construir(spark, fuentes: dict) -> dict:
     return {k: v for k, v in salida.items() if v is not None}
 
 
-def construir_y_escribir(spark, fuentes: dict, base: str = iceberg.BASE_GOLD) -> list[str]:
+def construir_y_escribir(spark, fuentes: dict, base: str | None = None) -> list[str]:
     """MERGE de cada dimension en su tabla Iceberg, sin particionar."""
     escritas = []
     for tabla, df in construir(spark, fuentes).items():

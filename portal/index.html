@@ -32,6 +32,12 @@
 
   <p class="aviso" id="aviso" role="status" aria-live="polite" hidden></p>
 
+  <!-- Modo demostracion (ADR 0034): se ve siempre que lo que hay en pantalla es sintetico. -->
+  <p class="franja-demo" id="franja-demo" role="status" hidden>
+    <strong>Demostración con datos sintéticos.</strong>
+    Las cifras muestran que el sistema funciona; no son resultados de la empresa.
+  </p>
+
   <main class="contenido">
     <!-- 1. Iniciar sesión (B11). Sin autorregistro: los usuarios los crea el titular en Cognito. -->
     <section class="tarjeta" id="sesion" aria-labelledby="titulo-sesion">
@@ -59,8 +65,15 @@
       <p class="ayuda">El archivo llega a <code>landing/</code> y el pipeline lo lleva a Bronze, Silver y Gold.
         Cuando Gold se publica, el <a href="tablero.html">tablero</a> lo muestra en su siguiente refresco.</p>
       <form id="form-subir" novalidate>
-        <label for="campo-archivo">Archivo de la entrega</label>
-        <input id="campo-archivo" name="archivo" type="file" required>
+        <!-- Los datos sinteticos van a scaletest/ y a sus propias bases. La ingesta del lago de la
+             empresa rechaza cualquier libro marcado como sintetico (ADR 0034). -->
+        <fieldset class="opciones entorno" id="entorno">
+          <legend>¿A dónde va la entrega?</legend>
+          <label><input type="radio" name="entorno" value="real" checked autocomplete="off"> Datos de la empresa</label>
+          <label><input type="radio" name="entorno" value="demo" autocomplete="off"> Demostración (datos sintéticos)</label>
+        </fieldset>
+        <label for="campo-archivo">Archivos de la entrega</label>
+        <input id="campo-archivo" name="archivo" type="file" multiple required>
         <button type="submit" class="boton">Subir</button>
       </form>
       <progress id="progreso-subida" max="100" value="0" hidden></progress>
@@ -76,6 +89,16 @@
         <li class="capa" data-capa="silver"><span class="capa__nombre">Silver</span><span class="capa__hora">—</span></li>
         <li class="capa" data-capa="gold"><span class="capa__nombre">Gold</span><span class="capa__hora">—</span></li>
       </ol>
+    </section>
+
+    <!-- 3a. Resultado de la demostracion (ADR 0034): alertas y semaforo de costagas_demo_gold. -->
+    <section class="tarjeta" id="demo" aria-labelledby="titulo-demo" hidden>
+      <h2 id="titulo-demo">Resultado de la demostración</h2>
+      <p class="ayuda" id="demo-estado" aria-live="polite">Sin consultar todavía.</p>
+      <div class="kpis" id="demo-resumen"></div>
+      <div class="tabla-envoltura" id="demo-alertas"></div>
+      <p class="ayuda">Los gráficos de esta demostración están en el
+        <a href="tablero.html?entorno=demo">tablero en modo demostración</a>.</p>
     </section>
 
     <!-- 3b. Modelo S12 (W13): lo que midió el último `--modo entrenar`, leído de su propia

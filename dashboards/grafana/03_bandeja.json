@@ -700,7 +700,7 @@
                 "config": {
                   "id": "equal",
                   "options": {
-                    "value": "id_alerta"
+                    "value": "senal"
                   }
                 }
               }

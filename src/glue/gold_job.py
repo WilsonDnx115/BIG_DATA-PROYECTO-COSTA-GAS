@@ -9,6 +9,10 @@ Tres modos, un solo script, porque Glue cobra por corrida y no por tarea:
 El modo evento escribe balance, dimensiones, alertas y hechos unidad-mes en
 Iceberg. Las señales sin fuente cubierta se informan con su motivo.
 
+El lago que recibe en `--lake_uri` decide el entorno (ADR 0034): con el lago de la empresa lee
+`costagas_silver` y escribe `costagas_gold`; con el de la demostracion (`.../scaletest`), las bases
+`costagas_demo_*`. Las bases nunca se pasan por separado.
+
 Uso local (pruebas):
     python -m src.glue.gold_job --modo evento --lake_uri file://data/lake
 """
@@ -16,12 +20,13 @@ from __future__ import annotations
 
 import argparse
 
-from src.common import config
+from src.common import config, entorno
 from src.glue import balance, dimensiones, iceberg, interfaces, mapreduce_sql
 from src.glue import unidad_mes as hecho_unidad_mes
 from src.glue import senales_spark
 
-BASE_SILVER = "costagas_silver"
+BASE_SILVER = entorno.BASES_SILVER[entorno.REAL]
+_base_silver = BASE_SILVER               # la de esta corrida; la fija `ejecutar`
 MODOS = ("evento", "entrenar", "operacion", "escala")
 
 TABLA_ALERTA = "fact_alerta"
@@ -114,9 +119,9 @@ def crear_sesion(lake_uri: str | None = None, catalogo: str = iceberg.CATALOGO,
     return iceberg.configurar(b, catalogo, almacen or uri, tipo).getOrCreate()
 
 
-def leer_silver(spark, tabla: str, base: str = BASE_SILVER):
+def leer_silver(spark, tabla: str, base: str | None = None):
     """Lee una tabla de Silver por catalogo: el esquema viene del DDL, no se infiere."""
-    return spark.table(tabla if "." in tabla else f"{base}.{tabla}")
+    return spark.table(tabla if "." in tabla else f"{base or _base_silver}.{tabla}")
 
 
 def _pendiente(modo: str) -> dict:
@@ -477,7 +482,8 @@ def paso_modelo_s12(spark, args, facturas=None, fecha_corte: str | None = None) 
 
     from src.models import mllib, registro  # noqa: PLC0415
 
-    ficha = registro.vigente()
+    # El modelo vigente es el entrenado con la historia de la empresa, tambien en la demostracion.
+    ficha = registro.vigente(registro.ruta_base(lake_uri=entorno.lago_de_la_empresa(args.lake_uri)))
     if ficha is None:
         print("[evento] S12 sin modelo vigente: se puntua despues del primer --modo entrenar")
         return {"tabla": None, "version": None}
@@ -764,6 +770,12 @@ def modo_evento(spark, args) -> dict:
     if modelo["tabla"]:
         resumen["escrito"].append(modelo["tabla"])
     resumen["modelo_s12"] = modelo["version"]
+    if entorno.de_lago(args.lake_uri) == entorno.DEMO:
+        # Regresion, rareza y convergencia solo dejan evidencia agregada: no escriben alertas ni
+        # ningun indicador. En la demostracion no hay evidencia que guardar y se ahorra ese tiempo.
+        print("[evento] demostracion: sin modelos complementarios (no producen alertas)")
+        resumen["modelos_complementarios"] = {"estado": "omitidos_en_demostracion"}
+        return resumen
     alertas_gold = leer_gold(spark, TABLA_ALERTA)
     serie_gold = leer_gold(spark, "fact_serie") if iceberg.existe(spark, "fact_serie") else None
     resumen["modelos_complementarios"] = paso_modelos_complementarios(
@@ -898,7 +910,20 @@ DESPACHO = {"evento": modo_evento, "entrenar": modo_entrenar, "operacion": modo_
 
 
 def ejecutar(spark, args) -> dict:
-    return DESPACHO[args.modo](spark, args)
+    """Corre el modo pedido sobre las bases del catalogo que le tocan a su lago (ADR 0034)."""
+    global _base_silver                          # noqa: PLW0603
+    donde = entorno.de_lago(args.lake_uri)
+    if donde == entorno.DEMO and args.modo != "evento":
+        raise ValueError(f"la demostracion solo corre --modo evento, no {args.modo}: los datos "
+                         "sinteticos no entrenan ni miden nada")
+    silver_previa, _base_silver = _base_silver, entorno.BASES_SILVER[donde]
+    gold_previa = iceberg.usar_base(entorno.BASES_GOLD[donde])
+    print(f"[{args.modo}] entorno {donde}: lee {_base_silver}, escribe {iceberg.base_activa()}")
+    try:
+        return DESPACHO[args.modo](spark, args)
+    finally:
+        _base_silver = silver_previa
+        iceberg.usar_base(gold_previa)
 
 
 def main(argv: list[str] | None = None) -> dict:

@@ -47,12 +47,13 @@ Todos tienen además `costagas-base`. El titular de la cuenta entra con su AWS B
 
 ## Roles de servicio
 
-Los crea `infra/cloudformation/stack.yaml`; no se crean a mano.
+Los crea `infra/cloudformation/stack.yaml`; no se crean a mano. Los permisos sobre `scaletest/` son los de la
+demostración con datos sintéticos ([ADR 0034](../../docs/adr/0034-entorno-de-demostracion-con-datos-sinteticos.md)).
 
 | Rol | Lo asume | Lee | Escribe |
 |---|---|---|---|
-| `costagas-lambda-role` | Lambda `costagas-bronze-to-silver` | `bronze/interno/*`, la sal en Parameter Store | `silver/*` |
-| `costagas-glue-role` | Jobs de Glue `costagas-*` | `bronze/externo/*`, `landing/externo/*`, `silver/*`, `gold/*`, `scaletest/*`, el bucket de código | `silver/*`, `gold/*`, `sparkui/*` |
+| `costagas-lambda-role` | Lambda `costagas-bronze-to-silver` | `bronze/interno/*`, `scaletest/bronze/interno/*`, la sal en Parameter Store | `silver/*`, `scaletest/silver/*` |
+| `costagas-glue-role` | Jobs de Glue `costagas-*` | `bronze/externo/*`, `landing/externo/*`, `silver/*`, `gold/*`, `scaletest/*`, el bucket de código | `silver/*`, `gold/*`, `scaletest/gold/*`, `sparkui/*` |
 
 ## Equivalencia con la ruta on-premise
 

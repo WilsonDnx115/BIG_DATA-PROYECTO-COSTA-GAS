@@ -42,7 +42,7 @@ def test_un_archivo_de_verdad_no_se_confunde_con_una_replica(key):
 def test_el_handler_no_escribe_cuando_la_clave_es_una_replica(monkeypatch):
     vistos = []
     monkeypatch.setattr(procesar, "procesar_archivo",
-                        lambda ruta, escribir=True: vistos.append((ruta, escribir)) or [])
+                        lambda ruta, escribir=True, lake_uri=None: vistos.append((ruta, escribir)) or [])
 
     evento = {"Records": [
         {"s3": {"bucket": {"name": LAGO}, "object": {"key": "sim/escala/x10/DIS-01 Vehiculos.csv"}}},

@@ -28,7 +28,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from src.common import limpieza as L
-from src.common import rutas
+from src.common import entorno, rutas
 from src.silver import contratos, lector
 from src.silver.transformar import TRANSFORMACIONES
 
@@ -79,8 +79,8 @@ def _escribir_json(obj: dict, destino: str) -> None:
         _subir(f, destino)
 
 
-def ruta_tabla(c: contratos.Contrato) -> str:
-    return rutas.ruta("silver", c.dominio, c.tabla)
+def ruta_tabla(c: contratos.Contrato, lake_uri: str | None = None) -> str:
+    return rutas.ruta("silver", c.dominio, c.tabla, lake_uri=lake_uri)
 
 
 # --- Procesamiento -----------------------------------------------------------
@@ -130,7 +130,7 @@ def _filtrar(df: pd.DataFrame, f: contratos.Fuente) -> tuple[pd.DataFrame, dict]
 
 
 def procesar_fuente(local: str, hojas: list[str], c: contratos.Contrato, f: contratos.Fuente,
-                    escribir: bool = True) -> dict:
+                    escribir: bool = True, lake_uri: str | None = None) -> dict:
     crudo, detalle = _leer_fuente(local, hojas, f)
     control = {"tabla": c.tabla, "fuente": f.id, "familia": f.familia, "hojas": detalle,
                "generado_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -152,13 +152,18 @@ def procesar_fuente(local: str, hojas: list[str], c: contratos.Contrato, f: cont
                                     for k in crudo.columns if not k.startswith("_") and k not in ("hoja", "fila")},
                    descartes=descartes, calidad=calidad)
     if escribir:
-        _escribir_parquet(tabla, f"{ruta_tabla(c)}/{f.id}.parquet")
-        _escribir_json(control, rutas.ruta("silver", "_control", c.tabla, f"{f.id}.json"))
+        _escribir_parquet(tabla, f"{ruta_tabla(c, lake_uri)}/{f.id}.parquet")
+        _escribir_json(control, rutas.ruta("silver", "_control", c.tabla, f"{f.id}.json",
+                                           lake_uri=lake_uri))
     return control
 
 
-def procesar_archivo(ruta: str, nombre: str | None = None, escribir: bool = True) -> list[dict]:
-    """Procesa un archivo de Bronze. Devuelve un control por cada fuente que lo usa."""
+def procesar_archivo(ruta: str, nombre: str | None = None, escribir: bool = True,
+                     lake_uri: str | None = None) -> list[dict]:
+    """Procesa un archivo de Bronze. Devuelve un control por cada fuente que lo usa.
+
+    `lake_uri` es el lago donde se escribe Silver; sin el, el de la empresa.
+    """
     nombre = nombre or Path(ruta.replace("\\", "/")).name
     pares = contratos.fuentes_para(nombre)
     if not pares:
@@ -166,7 +171,8 @@ def procesar_archivo(ruta: str, nombre: str | None = None, escribir: bool = True
     local, temporal = _a_local(ruta)
     try:
         hojas = lector.nombres_hojas(local)
-        return [{"archivo": nombre, **procesar_fuente(local, hojas, c, f, escribir)} for c, f in pares]
+        return [{"archivo": nombre, **procesar_fuente(local, hojas, c, f, escribir, lake_uri)}
+                for c, f in pares]
     finally:
         if temporal:
             Path(local).unlink(missing_ok=True)
@@ -192,6 +198,16 @@ def es_replica_de_escala(key: str) -> bool:
     return PREFIJO_ESCALA in f"/{key.lstrip('/')}"
 
 
+def lago_de(key: str) -> str:
+    """Lago donde va el Silver de un objeto de Bronze.
+
+    Lo que viene de `scaletest/bronze/` se escribe en `scaletest/silver/`: la entrega sintetica de
+    la demostracion lleva los nombres de archivo reales, y escribir en `silver/` reemplazaria el
+    Parquet de la empresa (ADR 0034).
+    """
+    return entorno.lago(rutas.base(), entorno.de_clave(key))
+
+
 def lambda_handler(event, context):  # pragma: no cover - se prueba en AWS
     resultados = []
     for rec in event.get("Records", []):
@@ -201,7 +217,8 @@ def lambda_handler(event, context):  # pragma: no cover - se prueba en AWS
             continue
         # La replica se lee y se limpia igual —es lo que la prueba mide— pero no se escribe.
         resultados += procesar_archivo(f"s3://{bucket}/{key}",
-                                       escribir=not es_replica_de_escala(key))
+                                       escribir=not es_replica_de_escala(key),
+                                       lake_uri=lago_de(key))
     resumen = [{k: r.get(k) for k in ("archivo", "tabla", "fuente", "estado", "filas_salida")} for r in resultados]
     print(json.dumps(resumen, ensure_ascii=False))       # solo conteos: ningún dato llega a los logs
     return {"procesados": len(resultados), "resultados": resumen}
