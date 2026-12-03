@@ -116,6 +116,19 @@ Resources:
               S3Key:
                 Rules:
                   - { Name: prefix, Value: op/landing/ }
+          # Demostracion con datos sinteticos (ADR 0034): la misma cadena, toda dentro de scaletest/.
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt Ingesta.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - { Name: prefix, Value: scaletest/landing/ }
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt BronzeToSilver.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - { Name: prefix, Value: scaletest/bronze/interno/ }
 
   # (3.8.3) Rechazo de peticiones sin TLS
   PoliticaLago:
@@ -155,14 +168,18 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/bronze/interno/*
+                Resource:
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/bronze/interno/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/bronze/interno/*
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
-                Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/silver/*
+                Resource:
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/silver/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/silver/*
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}
-                Condition: { StringLike: { s3:prefix: ["bronze/interno/*", "silver/*"] } }
+                Condition: { StringLike: { s3:prefix: ["bronze/interno/*", "silver/*", "scaletest/bronze/interno/*", "scaletest/silver/*"] } }
               - Effect: Allow
                 Action: ssm:GetParameter
                 Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/costagas/seudonimo/sal
@@ -223,18 +240,21 @@ Resources:
                 Resource:
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/landing/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/op/landing/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/landing/*
               - Effect: Allow                      # Bronze es inmutable: no hay DeleteObject
                 Action: s3:PutObject
                 Resource:
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/bronze/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/op/bronze/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/_manifests/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/bronze/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/_manifests/*
               - Effect: Allow                      # la huella ya cargada se busca listando claves
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}
                 Condition:
                   StringLike:
-                    s3:prefix: ["landing/*", "op/landing/*", "_manifests/*"]
+                    s3:prefix: ["landing/*", "op/landing/*", "_manifests/*", "scaletest/landing/*", "scaletest/_manifests/*"]
               - Effect: Allow
                 Action: sqs:SendMessage
                 Resource: !GetAtt ColaEventosFallidos.Arn
@@ -324,6 +344,7 @@ Resources:
                 Resource:
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/silver/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/gold/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/gold/*              # Gold de la demostracion (ADR 0034)
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/sparkui/*
               - Effect: Allow
                 Action: s3:ListBucket
@@ -397,6 +418,24 @@ Resources:
     Properties:
       CatalogId: !Ref AWS::AccountId
       DatabaseInput: { Name: costagas_gold }
+  # Bases de la demostracion (ADR 0034): los mismos DDL, sobre scaletest/. `LocationUri` hace que una
+  # tabla que Iceberg tenga que crear caiga tambien ahi y nunca en el almacen de la empresa.
+  BaseSilverDemo:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: costagas_demo_silver
+        Description: Demostracion con datos sinteticos. No son datos de la empresa.
+        LocationUri: !Sub s3://costagas-trujillo-lake-${Sufijo}/scaletest/silver/
+  BaseGoldDemo:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: costagas_demo_gold
+        Description: Demostracion con datos sinteticos. No son resultados de la empresa.
+        LocationUri: !Sub s3://costagas-trujillo-lake-${Sufijo}/scaletest/gold/
 
   # ---------------------------------------------------------------------------
   # (5) Workgroup de Athena: 1 GB maximo por consulta. Costo: US$ 5/TB escaneado.
@@ -573,7 +612,43 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: glue:notifyEvent
-                Resource: !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:workflow/costagas-flujo-gold
+                Resource:
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:workflow/costagas-flujo-gold
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:workflow/costagas-flujo-demo
+
+  # Demostracion (ADR 0034): el mismo job, con el lago de scaletest/. Espera 45 s desde el primer
+  # Parquet para que los libros de una entrega entren en una sola corrida.
+  FlujoDemo:
+    Type: AWS::Glue::Workflow
+    Properties: { Name: costagas-flujo-demo, Description: Gold de la demostracion con datos sinteticos }
+  DisparadorDemo:
+    Type: AWS::Glue::Trigger
+    Properties:
+      Name: costagas-al-actualizar-silver-demo
+      Type: EVENT
+      WorkflowName: !Ref FlujoDemo
+      EventBatchingCondition: { BatchSize: 50, BatchWindow: 45 }
+      Actions:
+        - JobName: !Ref JobConciliacion
+          Arguments:
+            --modo: evento
+            --lake_uri: !Sub s3://costagas-trujillo-lake-${Sufijo}/scaletest
+  ReglaSilverDemo:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: costagas-silver-demo-actualizado
+      Description: Silver de la demostracion actualizado -> flujo costagas-flujo-demo
+      State: ENABLED
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Created]
+        detail:
+          bucket: { name: [!Ref Lago] }
+          object: { key: [{ wildcard: "scaletest/silver/*.parquet" }] }
+      Targets:
+        - Id: flujo-demo
+          Arn: !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:workflow/costagas-flujo-demo
+          RoleArn: !GetAtt RolEventos.Arn
 
   ReglaSilverActualizado:
     Type: AWS::Events::Rule
@@ -1147,21 +1222,26 @@ Resources:
             Statement:
               - Effect: Allow                  # la URL prefirmada solo puede escribir aqui
                 Action: s3:PutObject
-                Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/landing/interno/*
+                Resource:
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/landing/interno/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/landing/interno/*      # modo demostracion (ADR 0034)
               - Effect: Allow                  # estado del lago: manifiestos y calidad
                 Action: s3:GetObject
                 Resource:
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/_manifests/*
                   - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/silver/_control/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/silver/_control/*
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}
                 Condition:
                   StringLike:
-                    s3:prefix: ["_manifests/*", "silver/_control/*"]
+                    s3:prefix: ["_manifests/*", "silver/_control/*", "scaletest/*"]
               - Effect: Allow                  # Gold de solo lectura, salvo revision_alerta
                 Action: [s3:GetObject]
-                Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/gold/*
+                Resource:
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/gold/*
+                  - !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/scaletest/gold/*
               - Effect: Allow
                 Action: [s3:PutObject]
                 Resource: !Sub arn:aws:s3:::costagas-trujillo-lake-${Sufijo}/gold/revision_alerta/*
@@ -1189,6 +1269,8 @@ Resources:
                   - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog
                   - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/costagas_gold
                   - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/costagas_gold/*
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/costagas_demo_gold
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/costagas_demo_gold/*
               - Effect: Allow
                 Action: glue:UpdateTable       # Iceberg actualiza el puntero al insertar
                 Resource:
