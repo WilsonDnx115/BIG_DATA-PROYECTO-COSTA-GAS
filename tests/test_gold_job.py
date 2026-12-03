@@ -1,6 +1,8 @@
 """W04: esqueleto del job de Gold y MERGE idempotente en Iceberg."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from src.glue import gold_job, iceberg
@@ -280,7 +282,7 @@ def test_s12_puntua_facturas_deduplicadas(monkeypatch):
     deduplicada = object()
     puntuadas = object()
     capturado = {}
-    monkeypatch.setattr(registro, "vigente", lambda: {"ruta": "modelo", "umbral": 0.5,
+    monkeypatch.setattr(registro, "vigente", lambda base=None: {"ruta": "modelo", "umbral": 0.5,
                                                        "version": "s12-test", "metricas": {}})
     monkeypatch.setattr(PipelineModel, "load", staticmethod(lambda _ruta: "pipeline"))
     del_modelo = object()
@@ -293,7 +295,7 @@ def test_s12_puntua_facturas_deduplicadas(monkeypatch):
                         lambda p, df: capturado.update(entrada_alertas=df) or "alertas")
     monkeypatch.setattr(iceberg, "escribir_merge", lambda *_a, **_k: "tabla")
 
-    r = gold_job.paso_modelo_s12(object(), object(), facturas=original)
+    r = gold_job.paso_modelo_s12(object(), SimpleNamespace(lake_uri="s3://lago"), facturas=original)
 
     assert r["tabla"] == "tabla"
     assert capturado == {"entrada_puntuacion": del_modelo, "entrada_alertas": del_modelo}

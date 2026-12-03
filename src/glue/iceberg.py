@@ -10,12 +10,28 @@ actualiza datos.
 """
 from __future__ import annotations
 
-from src.common import config
+from src.common import config, entorno
 
 CATALOGO = "glue_catalog"
-BASE_GOLD = "costagas_gold"
+BASE_GOLD = entorno.BASES_GOLD[entorno.REAL]
 VERSION_ICEBERG = "1.6.1"          # runtime para Spark 3.5 (Glue 5.0)
 PAQUETE = f"org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:{VERSION_ICEBERG}"
+
+
+# Base de Gold de esta corrida. La fija `gold_job.ejecutar` con el lago que recibe el job
+# (ADR 0034); sin eso es la de la empresa.
+_base_activa = BASE_GOLD
+
+
+def usar_base(base: str) -> str:
+    """Cambia la base de Gold por omision y devuelve la anterior, para restaurarla."""
+    global _base_activa                          # noqa: PLW0603
+    anterior, _base_activa = _base_activa, base
+    return anterior
+
+
+def base_activa() -> str:
+    return _base_activa
 
 
 def configurar(builder, catalogo: str = CATALOGO, almacen: str | None = None,
@@ -42,17 +58,17 @@ def configurar(builder, catalogo: str = CATALOGO, almacen: str | None = None,
     return b
 
 
-def nombre(tabla: str, catalogo: str = CATALOGO, base: str = BASE_GOLD) -> str:
+def nombre(tabla: str, catalogo: str = CATALOGO, base: str | None = None) -> str:
     """`fact_alerta` -> `glue_catalog.costagas_gold.fact_alerta` (ya calificado se respeta)."""
-    return tabla if tabla.count(".") >= 2 else f"{catalogo}.{base}.{tabla}"
+    return tabla if tabla.count(".") >= 2 else f"{catalogo}.{base or _base_activa}.{tabla}"
 
 
-def existe(spark, tabla: str, catalogo: str = CATALOGO, base: str = BASE_GOLD) -> bool:
+def existe(spark, tabla: str, catalogo: str = CATALOGO, base: str | None = None) -> bool:
     return spark.catalog.tableExists(nombre(tabla, catalogo, base))
 
 
 def crear_si_no_existe(spark, df, tabla: str, particiones=config.PARTICIONES,
-                       catalogo: str = CATALOGO, base: str = BASE_GOLD) -> str:
+                       catalogo: str = CATALOGO, base: str | None = None) -> str:
     """Crea la tabla Iceberg con el esquema del DataFrame. Particiona solo por anio/mes."""
     completo = nombre(tabla, catalogo, base)
     if existe(spark, tabla, catalogo, base):
@@ -68,7 +84,7 @@ def crear_si_no_existe(spark, df, tabla: str, particiones=config.PARTICIONES,
 
 
 def escribir_merge(spark, df, tabla: str, llaves: list[str] | tuple[str, ...],
-                   catalogo: str = CATALOGO, base: str = BASE_GOLD) -> str:
+                   catalogo: str = CATALOGO, base: str | None = None) -> str:
     """MERGE INTO por `llaves`: actualiza lo que ya estaba e inserta lo nuevo.
 
     Correr dos veces con las mismas llaves deja una sola fila por llave.
@@ -95,7 +111,7 @@ def escribir_merge(spark, df, tabla: str, llaves: list[str] | tuple[str, ...],
 
 
 def instantanea_actual(spark, tabla: str, catalogo: str = CATALOGO,
-                       base: str = BASE_GOLD) -> int | None:
+                       base: str | None = None) -> int | None:
     """Id de la ultima instantanea, que W14 usa para leer solo lo nuevo."""
     completo = nombre(tabla, catalogo, base)
     if not existe(spark, tabla, catalogo, base):

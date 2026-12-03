@@ -156,7 +156,7 @@ def construir(spark, compras, ventas, produccion=None,
     return base.select(*COLUMNAS)
 
 
-def escribir(spark, df, catalogo: str = iceberg.CATALOGO, base: str = iceberg.BASE_GOLD) -> str:
+def escribir(spark, df, catalogo: str = iceberg.CATALOGO, base: str | None = None) -> str:
     """MERGE INTO `fact_balance_planta` por producto, anio y mes."""
     return iceberg.escribir_merge(spark, df, TABLA, list(LLAVE), catalogo=catalogo, base=base)
 
@@ -164,6 +164,6 @@ def escribir(spark, df, catalogo: str = iceberg.CATALOGO, base: str = iceberg.BA
 def construir_y_escribir(spark, compras, ventas, produccion=None,
                          merma_pct: float | None = config.MERMA_TECNICA_PCT,
                          catalogo: str = iceberg.CATALOGO,
-                         base: str = iceberg.BASE_GOLD) -> str:
+                         base: str | None = None) -> str:
     return escribir(spark, construir(spark, compras, ventas, produccion, merma_pct),
                     catalogo=catalogo, base=base)
