@@ -14,6 +14,11 @@ flujo es siempre el mismo:
 Lo que llega a `op/landing/` va a `op/bronze/`: es el lago de la operacion
 mensual (W18), con la misma estructura.
 
+Lo que llega a `scaletest/landing/` va a `scaletest/bronze/`, con su propio manifiesto en
+`scaletest/_manifests/`: es la demostracion con datos sinteticos (ADR 0034). Y al reves: un libro
+con la marca de datos sinteticos que llegue al `landing/` de la empresa **se rechaza**, porque
+Bronze es inmutable y Silver reemplazaria el Parquet real de esa fuente.
+
 Cada invocacion escribe su propia entrada de manifiesto
 (`_manifests/fecha_carga=<fecha>/<codigo>__<huella>.json`) en lugar de reescribir
 un `manifest.json` comun: varias invocaciones corren a la vez y una escritura
@@ -33,12 +38,12 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import unquote_plus
 
-from src.common import lake_io, rutas
+from src.common import entorno, lake_io, rutas
 from src.ingest.entrega import _reglas, codigo, dominio
 from src.ingest.manifest import entrada, sha256
 
-PREFIJOS = ("landing/", "op/landing/")
-PREFIJO_EXTERNO = "landing/externo/"
+PREFIJOS = ("landing/", "op/landing/", f"{entorno.PREFIJO_DEMO}landing/")
+PREFIJOS_EXTERNOS = ("landing/externo/", f"{entorno.PREFIJO_DEMO}landing/externo/")
 TMP = Path(os.environ.get("CARPETA_TMP", "/tmp"))
 
 
@@ -60,19 +65,26 @@ def es_operacion(clave: str) -> bool:
     return clave.startswith("op/landing/")
 
 
+def es_demo(clave: str) -> bool:
+    return entorno.de_clave(clave) == entorno.DEMO
+
+
 def ruta_origen(clave: str) -> str:
     return f"{rutas.base()}/{clave}"
 
 
-def ruta_destino(nombre: str, fecha_carga: str, reglas: dict, operacion: bool = False) -> str:
+def ruta_destino(nombre: str, fecha_carga: str, reglas: dict, operacion: bool = False,
+                 demo: bool = False) -> str:
     partes = ("interno", "estructurado", dominio(nombre, reglas), codigo(nombre),
               f"fecha_carga={fecha_carga}", nombre)
+    if demo:
+        return rutas.ruta("scaletest", "bronze", *partes)
     return rutas.ruta("op", "bronze", *partes) if operacion else rutas.ruta("bronze", *partes)
 
 
-def ruta_manifiesto(nombre: str, fecha_carga: str, huella: str) -> str:
-    return rutas.ruta("_manifests", f"fecha_carga={fecha_carga}",
-                      f"{codigo(nombre)}__{huella}.json")
+def ruta_manifiesto(nombre: str, fecha_carga: str, huella: str, demo: bool = False) -> str:
+    partes = ("_manifests", f"fecha_carga={fecha_carga}", f"{codigo(nombre)}__{huella}.json")
+    return rutas.ruta("scaletest", *partes) if demo else rutas.ruta(*partes)
 
 
 def _listar(prefijo: str) -> list[str]:
@@ -89,9 +101,12 @@ def _listar(prefijo: str) -> list[str]:
     return [p.as_posix() for p in base.rglob("*.json")] if base.exists() else []
 
 
-def huella_registrada(huella: str) -> str | None:
-    """Clave del manifiesto que ya registro esa huella, o None si es contenido nuevo."""
-    for clave in _listar("_manifests/"):
+def huella_registrada(huella: str, demo: bool = False) -> str | None:
+    """Clave del manifiesto que ya registro esa huella, o None si es contenido nuevo.
+
+    Cada entorno mira solo su manifiesto: la demostracion no sabe que hay en el lago real.
+    """
+    for clave in _listar(f"{entorno.PREFIJO_DEMO}_manifests/" if demo else "_manifests/"):
         if clave.endswith(f"__{huella}.json"):
             return clave
     return None
@@ -132,7 +147,7 @@ def procesar(clave: str, fecha_carga: str | None = None, reglas: dict | None = N
 
     if not clave.startswith(PREFIJOS):
         return {"clave": clave, "estado": "fuera_de_landing"}
-    if clave.startswith(PREFIJO_EXTERNO):
+    if clave.startswith(PREFIJOS_EXTERNOS):
         # Las fuentes externas (W20) traen JSON, PDF y zip: las procesa el job de
         # externos (W21), no esta funcion.
         return {"clave": clave, "estado": "externo_ignorado"}
@@ -142,16 +157,20 @@ def procesar(clave: str, fecha_carga: str | None = None, reglas: dict | None = N
         )
 
     local = descargar(ruta_origen(clave))
+    demo = es_demo(clave)
+    if not demo and entorno.es_sintetico(local):
+        return {"clave": clave, "estado": "sintetico_rechazado",
+                "motivo": "un libro de datos sinteticos solo entra por la demostracion"}
     huella = sha256(local)
-    ya = huella_registrada(huella)
+    ya = huella_registrada(huella, demo)
     if ya:
         return {"clave": clave, "estado": "duplicado", "igual_a": ya, "sha256": huella}
 
     operacion = es_operacion(clave)
-    destino = ruta_destino(nombre, fecha_carga, reglas, operacion)
+    destino = ruta_destino(nombre, fecha_carga, reglas, operacion, demo)
     copiar(local, destino)
     fila = entrada(local, codigo(nombre), destino, fecha_carga)
-    lake_io.escribir_json(fila, ruta_manifiesto(nombre, fecha_carga, huella))
+    lake_io.escribir_json(fila, ruta_manifiesto(nombre, fecha_carga, huella, demo))
     return {"clave": clave, "estado": "cargado", "destino": destino,
             "dominio": dominio(nombre, reglas), "sha256": huella}
 
