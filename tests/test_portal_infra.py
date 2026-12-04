@@ -112,6 +112,18 @@ def test_solo_esta_distribucion_invoca_la_funcion(recursos, funcion):
     assert "distribution/" in permiso["SourceArn"], "sin SourceArn cualquier distribucion entra"
 
 
+def test_el_lago_acepta_la_carga_del_navegador_solo_desde_el_portal(recursos):
+    """Sin CORS en el lago, S3 rechaza el PUT a la URL prefirmada (medido el 03/12/2026)."""
+    reglas = recursos["Lago"]["Properties"]["CorsConfiguration"]["CorsRules"]
+
+    assert len(reglas) == 1
+    assert "DistribucionPortal.DomainName" in str(reglas[0]["AllowedOrigins"])
+    assert "*" not in str(reglas[0]["AllowedOrigins"])
+    assert reglas[0]["AllowedMethods"] == ["PUT"]
+    # Las dos cabeceras que manda panel.js: el tipo del archivo lo pone el navegador.
+    assert set(reglas[0]["AllowedHeaders"]) == {"content-type", "x-amz-server-side-encryption"}
+
+
 def test_las_funciones_no_reciben_el_origen_del_portal(recursos):
     """PORTAL_ORIGEN sobra con el mismo origen y creaba una dependencia circular."""
     for funcion in ("PortalFirmar", "PortalEstado", "PortalKpis", "PortalRevision"):

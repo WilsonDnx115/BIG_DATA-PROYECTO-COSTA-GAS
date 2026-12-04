@@ -94,6 +94,15 @@ Resources:
           - { Id: borrar-sparkui, Status: Enabled, Prefix: sparkui/, ExpirationInDays: 30 }
           - { Id: borrar-sim, Status: Enabled, Prefix: sim/, ExpirationInDays: 30 }    # datos sinteticos del detector
           - { Id: borrar-op, Status: Enabled, Prefix: op/, ExpirationInDays: 30 }      # lago de la operacion mensual
+      # El portal sube el archivo con un PUT del navegador a la URL prefirmada. Es otro origen, asi
+      # que S3 lo rechaza sin esta regla. No da acceso a nada: la autorizacion es la firma de la URL.
+      CorsConfiguration:
+        CorsRules:
+          - Id: carga-desde-el-portal
+            AllowedOrigins: [!Sub "https://${DistribucionPortal.DomainName}"]
+            AllowedMethods: [PUT]
+            AllowedHeaders: [content-type, x-amz-server-side-encryption]
+            MaxAge: 600
       NotificationConfiguration:
         EventBridgeConfiguration: { EventBridgeEnabled: true }   # eventos de S3 hacia EventBridge (gratis)
         LambdaConfigurations:
