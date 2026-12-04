@@ -6,12 +6,14 @@ hoja se arma desde su contrato en `contracts/`, con el nombre de archivo, la hoj
 encabezado y las columnas que el pipeline exige. Por eso la demostracion recorre el mismo codigo
 que una entrega real.
 
-Dos entregas, acumulativas como las de la empresa:
+Tres entregas, acumulativas como las de la empresa:
 
 * `1_historia`: ventas y compras de ene-jun 2020 y compras y pagos de feb-jun 2022, sin anomalias.
   Es el punto de partida que deja `preparar`.
 * `2_entrega_nueva`: los mismos archivos con dos meses mas (jul-ago 2020) y uno mas (jul 2022), donde
   se sembraron anomalias **contadas** (`ESPERADAS`). Es lo que se sube en vivo desde el portal.
+* `3_segunda_entrega`: otros dos meses (set-oct 2020) y otro mas (ago 2022), con mas facturas y otra unidad
+  con perdida. Se sube encima de la anterior, sin volver a `preparar`.
 
 Como se sabe cuantas alertas debe dar cada senal, la demostracion tambien comprueba el sistema.
 Sus cifras demuestran la funcion: no son resultados del negocio y no van a `docs/evidencias/`.
@@ -37,9 +39,8 @@ from src.common import config, entorno
 
 SEMILLA = 2026
 UNIDADES = [f"DMO-{101 + i}" for i in range(10)]
-UNIDAD_CON_PERDIDA = UNIDADES[6]
-INICIO_PERDIDA = dt.date(2020, 7, 6)
-PERDIDA = 0.20                       # la unidad declara 20 % menos desde INICIO_PERDIDA
+# Unidad -> desde cuando declara de menos y que fraccion.
+PERDIDAS = {UNIDADES[6]: (dt.date(2020, 7, 6), 0.20), UNIDADES[3]: (dt.date(2020, 9, 7), 0.25)}
 KG_SEMANA = 2_400.0
 RUIDO = 0.035
 PRESENTACIONES = {"GLP ENVASE DE 10 KLG": (10.0, 30.0), "GLP ENVASE DE 45 KLG": (45.0, 130.0)}
@@ -47,14 +48,29 @@ PROVEEDORES = ("PETROPERU", "SOLGAS", "PLUSPETROL")
 MESES = ("ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SETIEMBRE",
          "OCTUBRE", "NOVIEMBRE", "DICIEMBRE")
 MESES_BCRP = ("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic")
-MES_NUEVO_2022 = 7
-
-# Alertas que la entrega nueva debe producir, por senal. Las comprueba tests/test_demo.py contra
-# las reglas de `senales_spark` y sirven de guion en la demostracion.
-ESPERADAS = {"S2": 4, "S3": 2, "S6": 2, "S10": 4, "S12": 6}
 
 HISTORIA = "1_historia"
 NUEVA = "2_entrega_nueva"
+SEGUNDA = "3_segunda_entrega"
+# Ultimo mes de 2020 y de 2022 que trae cada entrega.
+HASTA = {HISTORIA: (6, 6), NUEVA: (8, 7), SEGUNDA: (10, 8)}
+
+# Anomalias sembradas: lineas de venta de 2020 bajo su mediana (S10) y posicion de las facturas de 2022.
+PRECIO_BAJO = {7: 4, 10: 6}
+FACTURAS_MES = {8: 60}               # los demas meses traen 36
+SIEMBRA = {
+    7: {"kg_de_menos": (4, 13, 22), "sin_llegada": (7, 19), "sin_tesoreria": (28,), "sin_scop": (9, 25),
+        "scop_repetido": (31,), "sobreprecio": (11, 23), "tc_uno": (15, 27)},
+    8: {"kg_de_menos": (3, 16, 29, 41, 50), "sin_llegada": (6, 20, 45), "sin_tesoreria": (33, 54),
+        "sin_scop": (8, 24, 38), "scop_repetido": (52,), "sobreprecio": (12, 27, 48), "tc_uno": (10, 35),
+        "tc_desviado": (44,)},
+}
+
+# Alertas que deben verse despues de cada entrega, por senal (acumuladas). Las comprueba
+# tests/test_demo.py contra las reglas de `senales_spark` y sirven de guion en la demostracion.
+ESPERADAS = {HISTORIA: {},
+             NUEVA: {"S2": 4, "S3": 2, "S6": 2, "S10": 4, "S12": 6},
+             SEGUNDA: {"S2": 9, "S3": 5, "S6": 5, "S10": 10, "S12": 16}}
 
 
 # --- datos ------------------------------------------------------------------------------
@@ -70,17 +86,23 @@ def _habil(fecha: dt.date) -> dt.date:
     return fecha
 
 
+def _factor(placa: str, fecha: dt.date) -> float:
+    """Fraccion de lo vendido que la unidad declara en esa fecha."""
+    inicio, perdida = PERDIDAS.get(placa, (dt.date.max, 0.0))
+    return 1.0 - perdida if fecha >= inicio else 1.0
+
+
 def ventas(hasta_mes: int) -> list[dict]:
     """Lineas de venta de reparto de 2020, de enero a `hasta_mes`."""
     rng = np.random.default_rng(SEMILLA)
     filas, doc = [], 0
     lunes = dt.date(2020, 1, 6)
-    while lunes <= dt.date(2020, 8, 24):
+    # Solo semanas completas: una semana cortada se veria como una caida de todas las unidades.
+    while (lunes + dt.timedelta(days=4)).month <= max(hasta_mes, 8):
         comun = 1.0 + 0.05 * float(np.sin(lunes.toordinal() / 40.0))
         for n, placa in enumerate(UNIDADES):
             kg = KG_SEMANA * (0.85 + 0.03 * n) * comun * float(rng.normal(1.0, RUIDO))
-            if placa == UNIDAD_CON_PERDIDA and lunes >= INICIO_PERDIDA:
-                kg *= 1.0 - PERDIDA
+            kg *= _factor(placa, lunes)
             for dia in range(5):
                 for articulo, (peso, precio) in PRESENTACIONES.items():
                     cuota = 0.7 if peso == 10.0 else 0.3
@@ -96,9 +118,9 @@ def ventas(hasta_mes: int) -> list[dict]:
                         "vendedor": f"VENDEDOR DEMO {n + 1:02d}", "kg": cantidad * peso})
         lunes += dt.timedelta(days=7)
     filas = [f for f in filas if f["fecha"].month <= hasta_mes]
-    if hasta_mes >= 7:                               # S10: cuatro lineas 22 % bajo su mediana
-        julio = [f for f in filas if f["fecha"].month == 7 and f["articulo_codigo"] == "BL10"]
-        for f in julio[5::37][:ESPERADAS["S10"]]:
+    for mes, cuantas in PRECIO_BAJO.items():         # S10: lineas 22 % bajo su mediana
+        del_mes = [f for f in filas if f["fecha"].month == mes and f["articulo_codigo"] == "BL10"]
+        for f in del_mes[5::37][:cuantas]:
             f["precio_unitario"] = round(30.0 * 0.78, 2)
     for f in filas:
         f["cliente_nombre"] = f"CLIENTE DEMO {f['cliente_codigo'][-3:]}"
@@ -126,9 +148,7 @@ def compras_2020(hasta_mes: int) -> dict[str, list[dict]]:
     """Compras de 2020 por hoja (mes): lo que se habria vendido sin perdida, mas 0.6 % de merma."""
     vendido = {m: 0.0 for m in range(1, hasta_mes + 1)}
     for f in ventas(hasta_mes):
-        factor = 1.0 / (1.0 - PERDIDA) if (f["proyecto"] == UNIDAD_CON_PERDIDA
-                                           and f["fecha"] >= INICIO_PERDIDA) else 1.0
-        vendido[f["fecha"].month] += f["kg"] * factor
+        vendido[f["fecha"].month] += f["kg"] / _factor(f["proyecto"], f["fecha"])
     hojas, numero = {}, 5000
     for mes, kg in vendido.items():
         filas = []
@@ -147,8 +167,8 @@ def compras_2020(hasta_mes: int) -> dict[str, list[dict]]:
 def compras_y_pagos_2022(hasta_mes: int) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
     """Logistica (por mes) y tesoreria (por proveedor) de feb-2022 a `hasta_mes`.
 
-    Las dos hojas cuentan la misma factura. En el mes nuevo se siembran las anomalias, cada una en
-    una factura distinta para que el conteo por senal sea exacto.
+    Las dos hojas cuentan la misma factura. En los meses de `SIEMBRA` van las anomalias, cada una
+    en una factura distinta para que el conteo por senal sea exacto.
     """
     rng = np.random.default_rng(SEMILLA + 1)
     logistica: dict[str, list[dict]] = {}
@@ -156,7 +176,8 @@ def compras_y_pagos_2022(hasta_mes: int) -> tuple[dict[str, list[dict]], dict[st
     numero = 1000
     for mes in range(2, hasta_mes + 1):
         filas = []
-        for i in range(36):
+        siembra = {i: tipo for tipo, posiciones in SIEMBRA.get(mes, {}).items() for i in posiciones}
+        for i in range(FACTURAS_MES.get(mes, 36)):
             numero += 1
             proveedor = PROVEEDORES[i % 3]
             fecha = _habil(dt.date(2022, mes, 1 + i % 28))
@@ -176,23 +197,25 @@ def compras_y_pagos_2022(hasta_mes: int) -> tuple[dict[str, list[dict]], dict[st
                     "moneda": "USD", "percepcion": None, "banco": "BANCO DEMO", "modalidad": "TRANSFERENCIA",
                     "grupo": "DEMO", "sede": "DEMO", "nro_scop": f["nro_scop"], "tipo_cambio": tc}
             en_logistica = en_tesoreria = True
-            if mes == MES_NUEVO_2022:
-                if i in (4, 13, 22):                         # S12: llegaron menos kg de los pagados
-                    f["kg_glp_e"] = kg - (900 + 150 * (i % 3))
-                    f["monto_usd"] = round(f["kg_glp_e"] * precio, 2)
-                elif i in (7, 19):                           # S12: pagada y sin registro de llegada
-                    en_logistica = False
-                elif i == 28:                                # S12: llego y tesoreria no la tiene
-                    en_tesoreria = False
-                elif i in (9, 25):                           # S2: sin codigo SCOP
-                    f["nro_scop"] = None
-                elif i == 31:                                # S2: SCOP repetido, dos facturas
-                    f["nro_scop"] = filas[-1]["nro_scop"]
-                elif i in (11, 23):                          # S3: 14 % sobre lo habitual
-                    f["monto_usd"] = round(f["monto_usd"] * 1.14, 2)
-                    pago["total"] = pago["pagos"] = f["monto_usd"]
-                elif i in (15, 27):                          # S6: tipo de cambio de relleno
-                    f["tipo_cambio"] = 1.0
+            anomalia = siembra.get(i)
+            if anomalia == "kg_de_menos":                    # S12: llegaron menos kg de los pagados
+                f["kg_glp_e"] = kg - (900 + 150 * (i % 3))
+                f["monto_usd"] = round(f["kg_glp_e"] * precio, 2)
+            elif anomalia == "sin_llegada":                  # S12: pagada y sin registro de llegada
+                en_logistica = False
+            elif anomalia == "sin_tesoreria":                # S12: llego y tesoreria no la tiene
+                en_tesoreria = False
+            elif anomalia == "sin_scop":                     # S2: sin codigo SCOP
+                f["nro_scop"] = None
+            elif anomalia == "scop_repetido":                # S2: SCOP repetido, dos facturas
+                f["nro_scop"] = filas[-1]["nro_scop"]
+            elif anomalia == "sobreprecio":                  # S3: 14 % sobre lo habitual
+                f["monto_usd"] = round(f["monto_usd"] * 1.14, 2)
+                pago["total"] = pago["pagos"] = f["monto_usd"]
+            elif anomalia == "tc_uno":                       # S6: tipo de cambio de relleno
+                f["tipo_cambio"] = 1.0
+            elif anomalia == "tc_desviado":                  # S6: 6 % sobre el oficial del dia
+                f["tipo_cambio"] = round(tc * 1.06, 3)
             if en_logistica:
                 filas.append(f)
             if en_tesoreria:
@@ -274,9 +297,9 @@ def generar_entrega(destino: Path, hasta_2020: int, hasta_2022: int, maestros: b
 
 
 def generar(destino: Path) -> dict[str, list[Path]]:
-    """Las dos entregas, cada una en su carpeta."""
-    return {HISTORIA: generar_entrega(destino / HISTORIA, 6, 6, maestros=True),
-            NUEVA: generar_entrega(destino / NUEVA, 8, MES_NUEVO_2022, maestros=False)}
+    """Las tres entregas, cada una en su carpeta."""
+    return {entrega: generar_entrega(destino / entrega, *hasta, maestros=entrega == HISTORIA)
+            for entrega, hasta in HASTA.items()}
 
 
 # --- AWS --------------------------------------------------------------------------------

@@ -70,7 +70,7 @@ def test_la_ingesta_lleva_la_demo_a_su_propio_bronze(lago, entregas):
 
 
 def test_el_lago_real_rechaza_un_libro_sintetico(lago, entregas):
-    for libro in entregas[demo.HISTORIA] + entregas[demo.NUEVA]:
+    for libro in [libro for libros in entregas.values() for libro in libros]:
         clave = f"landing/interno/{libro.name}"
         _poner(clave, libro)
         assert li.procesar(clave, FECHA)["estado"] == "sintetico_rechazado"
@@ -94,11 +94,12 @@ def test_la_limpieza_escribe_en_el_lago_de_donde_vino_el_archivo(monkeypatch):
 
 @pytest.fixture(scope="module")
 def silver(entregas, tmp_path_factory):
-    """Silver de cada fase: la historia sola y la historia con la entrega nueva encima."""
-    salida = {}
-    for fase in (demo.HISTORIA, demo.NUEVA):
+    """Silver de cada fase: la historia sola y con cada entrega subida encima de las anteriores."""
+    salida, subidos = {}, []
+    for fase in demo.HASTA:
         lake = tmp_path_factory.mktemp(fase).as_posix()
-        for libro in entregas[demo.HISTORIA] + (entregas[demo.NUEVA] if fase == demo.NUEVA else []):
+        subidos += entregas[fase]
+        for libro in subidos:
             estados = {c["estado"] for c in procesar.procesar_archivo(str(libro), lake_uri=lake)}
             # `sin_filas`: hojas de otros proveedores que la entrega sintetica no trae.
             assert "ok" in estados and estados <= {"ok", "sin_filas"}, (libro.name, estados)
@@ -116,32 +117,35 @@ def test_los_libros_cumplen_los_contratos_de_las_fuentes_reales(silver):
         assert all(len(df) for df in fase.values())
 
 
-def test_la_entrega_nueva_contiene_la_historia(silver):
+@pytest.mark.parametrize("anterior, siguiente", [(demo.HISTORIA, demo.NUEVA), (demo.NUEVA, demo.SEGUNDA)])
+def test_cada_entrega_contiene_la_anterior(silver, anterior, siguiente):
     """Las entregas son acumulativas: subir la nueva reemplaza el Parquet sin perder meses."""
-    antes = silver[demo.HISTORIA]["ventas_detalle"]
-    despues = silver[demo.NUEVA]["ventas_detalle"]
+    columnas = ["documento", "cantidad", "precio_unitario"]
+    antes = silver[anterior]["ventas_detalle"][columnas]
+    despues = silver[siguiente]["ventas_detalle"][columnas]
     assert len(despues) > len(antes)
-    assert set(antes["documento"]) <= set(despues["documento"])
+    assert set(antes.itertuples(index=False, name=None)) <= set(despues.itertuples(index=False, name=None))
 
 
 def test_los_libros_solo_traen_identificadores_de_demostracion():
-    for f in demo.ventas(8):
+    for f in demo.ventas(10):
         assert f["proyecto"].startswith("DMO-")
         assert "DEMO" in f["cliente_nombre"] and "DEMO" in f["vendedor"]
     assert all(u["placa"].startswith(("DMO-", "DMT-")) for u in demo.unidades())
 
 
-def test_el_detector_marca_solo_la_unidad_con_perdida(silver):
+def test_el_detector_marca_solo_las_unidades_con_perdida(silver):
     # Calibracion de `semana` publicada en gold/_modelos/detector/umbral.json.
     umbral = {"h": 2.5, "k": 0.5, "lambda": 0.2, "L": 3.0, "periodos_base": 4,
               "sigma": {"reparto": 0.0951, "transporte": 0.124}}
     en_rojo = {}
-    for fase in (demo.HISTORIA, demo.NUEVA):
+    for fase in demo.HASTA:
         semanas = fact_serie.unidades_semana_pandas(silver[fase]["ventas_detalle"])
         serie = fact_serie.serie_pandas(semanas, umbral)
         ultimo = serie.sort_values("periodo").groupby("entidad_id").tail(1)
         en_rojo[fase] = sorted(ultimo.loc[ultimo["estado"] == "rojo", "entidad_id"])
-    assert en_rojo == {demo.HISTORIA: [], demo.NUEVA: ["DMO107"]}
+    assert en_rojo == {demo.HISTORIA: [], demo.NUEVA: ["DMO107"],
+                       demo.SEGUNDA: ["DMO104", "DMO107"]}
 
 
 def test_las_reglas_dan_las_alertas_sembradas(silver, spark):
@@ -156,7 +160,7 @@ def test_las_reglas_dan_las_alertas_sembradas(silver, spark):
     oficial = spark.createDataFrame(pd.DataFrame(
         [{"fecha": d, "tc_oficial": demo.tipo_cambio(d)}
          for d in pd.date_range("2022-01-03", "2022-08-29", freq="B").date]))
-    for fase, esperado in ((demo.HISTORIA, {}), (demo.NUEVA, demo.ESPERADAS)):
+    for fase, esperado in demo.ESPERADAS.items():
         s = silver[fase]
         alertas, _ = gold_job.alertas_de_regla({
             "compras": interfaces.compras(a_spark("compras_glp", s["compras_glp"])),

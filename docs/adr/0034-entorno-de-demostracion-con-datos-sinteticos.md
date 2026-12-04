@@ -46,8 +46,9 @@ La demostración necesita lo contrario, recorrer la cadena completa por eventos.
 
 ## Consecuencia
 
-- [`src/sim/demo.py`](../../src/sim/demo.py) genera dos entregas con el formato de los contratos: una
-  historia sin anomalías y una entrega nueva con un número **conocido** de anomalías por señal.
+- [`src/sim/demo.py`](../../src/sim/demo.py) genera tres entregas con el formato de los contratos: una
+  historia sin anomalías y dos entregas acumulativas con un número **conocido** de anomalías por señal.
+  La segunda se sube encima de la primera, así que la demostración se puede repetir sin vaciarla.
   [`tests/test_demo.py`](../../tests/test_demo.py) comprueba que las reglas y el detector devuelven
   exactamente esas.
 - El portal ofrece «Datos de la empresa» o «Demostración», con un aviso visible mientras está en
